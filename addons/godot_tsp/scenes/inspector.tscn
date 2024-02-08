@@ -1,0 +1,80 @@
+[gd_scene load_steps=3 format=3 uid="uid://5p4lpxbusi5y"]
+
+[ext_resource type="Script" path="res://addons/godot_tsp/scenes/inspector.gd" id="1_xtg0t"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ixqbx"]
+bg_color = Color(0.305882, 0.329412, 0.372549, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[node name="Inspector" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -640.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_xtg0t")
+
+[node name="Label" type="RichTextLabel" parent="."]
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_ixqbx")
+bbcode_enabled = true
+text = "[font_size=16][center][b]Simulate Fake Data"
+fit_content = true
+
+[node name="CheckButton" type="CheckButton" parent="."]
+layout_mode = 2
+text = "Preview with fake data"
+
+[node name="fake_min" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="fake_min"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Minimum Value"
+
+[node name="SpinBox" type="SpinBox" parent="fake_min"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -100.0
+allow_greater = true
+allow_lesser = true
+
+[node name="fake_max" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="fake_max"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Maximum Value"
+
+[node name="SpinBox" type="SpinBox" parent="fake_max"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -100.0
+allow_greater = true
+allow_lesser = true
+
+[node name="fake_deviation" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="fake_deviation"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Deviation"
+
+[node name="SpinBox" type="SpinBox" parent="fake_deviation"]
+layout_mode = 2
+size_flags_horizontal = 3
+allow_greater = true
+
+[connection signal="toggled" from="CheckButton" to="." method="_on_fake_data_toggled"]
+[connection signal="value_changed" from="fake_min/SpinBox" to="." method="_on_fake_min_value_changed"]
+[connection signal="value_changed" from="fake_max/SpinBox" to="." method="_on_fake_max_value_changed"]
+[connection signal="value_changed" from="fake_deviation/SpinBox" to="." method="_on_fake_deviation_value_changed"]
