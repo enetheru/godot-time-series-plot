@@ -20,15 +20,17 @@ class_name TimeSeriesPlot extends Control
 
 # Signals and Flags
 # =================
-# TODO turn these flags into a bitmask
-var flag_recalc : bool = true
-var flag_data_changed : bool = false
-var flag_domain_changed : bool = false
-var flag_range_changed : bool = false
-var flag_layout_changed : bool = true
-var flag_legend_changed : bool = true
-var flag_yaxis_changed : bool = false
-var flag_xaxis_changed : bool = false
+enum flags {
+	NONE 	= 0,
+	LAYOUT 	= 1 << 1,	# When the plot is resized, or margins change
+	DATA 	= 1 << 2,	# When data is modified
+	DOMAIN	= 1 << 3,	# When the domain changes due to data updates
+	RANGE	= 1 << 4,	# when the range changes due to data updates
+	XAXIS	= 1 << 5,	# When the xaxis ticks need ot be re-calculated
+	YAXIS	= 1 << 6,	# When the yaxis ticks need to be recalculated
+	PLOT	= 1 << 7,	# When the plot node needs to recalculate its data.
+}
+var changes : int = flags.NONE
 
 #####  Color Palette by Paletton.com
 #####  Palette URL: http://paletton.com/#uid=c2F5u380k0kllllaFw0g0qFqFg0w0aF
@@ -57,18 +59,19 @@ var plot_colours : Array[Color] = [
 
 @export var style : TspTheme :
 	set(value):
+		var update_layout = func(): queue_recalc( flags.LAYOUT )
 		if not value: style = TspTheme.new()
 		else: style = value
 		if not style.is_connected("cosmetic_change", queue_redraw ):
 			style.connect("cosmetic_change", queue_redraw )
-		if not style.is_connected("layout_change", queue_recalc_layout ):
-			style.connect("layout_change", queue_recalc_layout )
-		queue_recalc()
+		if not style.is_connected("layout_change", update_layout ):
+			style.connect("layout_change", update_layout )
+		update_layout.call()
 
 @export var title_text : String = "Title" :
 	set(value):
 		title_text = value
-		queue_recalc()
+		_recalc_title()
 
 # Data Group
 # ==========
@@ -76,7 +79,7 @@ var plot_colours : Array[Color] = [
 @export_range(2,2048) var data_size : int = 128 :
 	set(value):
 		data_size = value
-		flag_data_changed = true
+		queue_recalc(flags.DATA)
 
 @export_group("Legend", "legend_")
 @export var legend : Dictionary
@@ -85,22 +88,22 @@ var plot_colours : Array[Color] = [
 @export var domain_label : String = "Domain Label" :
 	set(value):
 		domain_label = value
-		queue_recalc_layout()
+		queue_redraw()
 
 @export var domain_from_data : bool = false :
 	set(value):
 		domain_from_data = value
-		queue_recalc_domain()
+		queue_recalc( flags.DOMAIN )
 
 @export var domain_start : int = 0 :
 	set(value):
 		domain_start = value
-		queue_recalc_domain()
+		queue_recalc( flags.DOMAIN )
 
 @export var domain_end : int = 10000000 :
 	set(value):
 		domain_end = value
-		queue_recalc_domain()
+		queue_recalc( flags.DOMAIN )
 
 var domain_width : int = 2.0
 
@@ -108,27 +111,27 @@ var domain_width : int = 2.0
 @export var range_label : String = "Range Label" :
 	set(value):
 		range_label = value
-		queue_recalc_layout()
+		queue_redraw()
 
 @export var range_from_data : bool = true :
 	set(value):
 		range_from_data = value
-		queue_recalc_range()
+		queue_recalc( flags.RANGE )
 
 @export var range_include_zero : bool = true :
 	set(value):
 		range_include_zero = value
-		queue_recalc_range()
+		queue_recalc( flags.RANGE )
 
 @export var range_start : float = -50 :
 	set(value):
 		range_start = value
-		queue_recalc_range()
+		queue_recalc( flags.RANGE )
 
 @export var range_end : float = 50 :
 	set(value):
 		range_end = value
-		queue_recalc_range()
+		queue_recalc( flags.RANGE )
 
 var range_width : float = 2.0
 
@@ -199,6 +202,7 @@ var title_position : Vector2 = Vector2(0,0)
 func _enter_tree():
 	if not style: style = TspTheme.new()
 	else: style = style
+	size = Vector2(style.margin_left + 50 + style.margin_right, style.margin_top + 50 + style.margin_bottom)
 
 func _ready():
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -223,7 +227,7 @@ func _ready():
 		plot.name = "Plot"
 		plot.tsp = self
 
-	connect("resized", queue_recalc_layout )
+	connect("resized", func(): queue_recalc( flags.LAYOUT ) )
 
 	if not Engine.is_editor_hint():
 		if animate_enabled : _animate_start()
@@ -231,12 +235,12 @@ func _ready():
 func set_domain( start : int, end : int ):
 	domain_start = start
 	domain_end = end
-	queue_recalc_domain()
+	queue_recalc( flags.DOMAIN )
 
 func set_range( start : int, end : int ):
 	range_start = start
 	range_end = end
-	queue_recalc_range()
+	queue_recalc( flags.RANGE )
 
 func set_data( new_data : Array[Dictionary] ):
 	if new_data and 'd' in new_data[0]:
@@ -249,46 +253,39 @@ func set_data( new_data : Array[Dictionary] ):
 	for i in range( _data.size() ):
 		if not 't' in _data[i]:
 			_data[i]['t'] = time - _data.size() + i
-	queue_recalc_data()
-	queue_recalc_domain()
-	queue_recalc_range()
+	queue_recalc( flags.DATA | flags.DOMAIN | flags.RANGE )
 
 func push( dict : Dictionary ):
 	if not dict.has('t'): dict['t'] = Time.get_ticks_usec()
 	_data.push_back( dict )
+	queue_recalc( flags.DATA )
 	for key in dict.keys():
 		if key == 't' : continue
 		if not legend.has(key):
 			legend[key] = plot_colours[legend.size()]
-	queue_recalc_data()
 	if range_from_data:
 		for key in legend.keys():
 			if not dict.has(key) or not dict[key] is float : continue
 			if dict[key] < range_start or range_end < dict[key]:
-				queue_recalc_range()
+				queue_recalc( flags.RANGE )
 	if domain_from_data:
 		if dict['t'] < domain_start or domain_end < dict['t']:
-			queue_recalc_domain()
+			queue_recalc( flags.DOMAIN )
 
 func pop_front():
 	var dict := _data.pop_front()
-	queue_recalc_data()
 	if range_from_data:
 		for key in legend.keys():
 			if not dict.has(key) or not dict[key] is float : continue
 			if dict[key] == range_start or range_end == dict[key]:
-				queue_recalc_range()
+				queue_recalc( flags.RANGE )
 	if dict.has('t') and domain_from_data:
 		if dict['t'] == domain_start or domain_end == dict['t']:
-			queue_recalc_domain()
+			queue_recalc( flags.DOMAIN )
 
 func clear():
-	var new_array : Array[Dictionary]
-	new_array.resize( data_size )
-	for i in range(new_array.size()):
-		new_array[i] = {'d':i, 't':Time.get_ticks_usec()}
-	set_data( new_array )
-	queue_recalc_data()
+	_data.clear()
+	queue_recalc( flags.DOMAIN | flags.RANGE )
 
 func _animate_start():
 	if not plot:
@@ -364,60 +361,25 @@ func _fake_continuous_update():
 		_fake_continuous_start()
 	_animate_update()
 
-func queue_recalc():
-	flag_recalc = true
+func queue_recalc( bitmask : int ):
+	changes |= bitmask
 	queue_redraw()
 
-func queue_recalc_data():
-	flag_data_changed = true
-	queue_recalc()
-	queue_recalc_plot()
-
-func queue_recalc_domain():
-	flag_domain_changed = true
-	queue_recalc()
-	queue_recalc_yaxis()
-	queue_recalc_plot()
-
-func queue_recalc_range():
-	flag_range_changed = true
-	queue_recalc()
-	queue_recalc_yaxis()
-	queue_recalc_plot()
-
-func queue_recalc_yaxis():
-	flag_yaxis_changed = true
-	queue_recalc()
-
-func queue_recalc_xaxis():
-	flag_xaxis_changed = true
-	queue_recalc()
-
-func queue_recalc_layout():
-	flag_layout_changed = true
-	queue_recalc()
-	queue_recalc_yaxis()
-	queue_recalc_xaxis()
-	queue_recalc_plot()
-
-func queue_recalc_plot():
-	if plot: plot.queue_recalc()
-
 func _recalculate():
-	flag_recalc = false
 	if not is_node_ready(): return
-
-	if flag_layout_changed 	: _recalc_layout()
-	if flag_data_changed 	: _recalc_data()
-	if flag_domain_changed 	: _recalc_domain()
-	if flag_range_changed 	: _recalc_range()
-	if flag_yaxis_changed	: _recalc_yaxis()
-	if flag_xaxis_changed	: _recalc_xaxis()
+	if changes & flags.LAYOUT 	: _recalc_layout()
+	if changes & flags.DATA 	: _recalc_data()
+	if changes & flags.DOMAIN 	: _recalc_domain()
+	if changes & flags.RANGE 	: _recalc_range()
+	if changes & flags.YAXIS	: _recalc_yaxis()
+	if changes & flags.XAXIS	: _recalc_xaxis()
+	if changes & flags.PLOT		: plot.queue_recalc()
+	changes = flags.NONE
 
 func _recalc_data():
-	flag_data_changed = false
 	while _data.size() > data_size:
 		pop_front()
+	changes &=  ~flags.DATA
 
 func _recalc_domain():
 	if domain_from_data and _data.size() > 0:
@@ -429,13 +391,14 @@ func _recalc_domain():
 			if dict['t'] > domain_end:
 				domain_end = dict['t']
 	domain_width = domain_end - domain_start
-	flag_domain_changed = false
+	changes &= ~flags.DOMAIN
+	changes |= flags.XAXIS | flags.PLOT
 
 func _recalc_xaxis():
-	flag_xaxis_changed = false
 	if style.xaxis_ticks_enabled:
 		domain_start_label = xaxis_label_func.call( domain_start )
 		domain_end_label = xaxis_label_func.call( domain_end )
+	changes &= ~flags.XAXIS
 
 func _recalc_range():
 	var include_zero = range_include_zero
@@ -450,7 +413,8 @@ func _recalc_range():
 				if dict[key] > range_end	: range_end = dict[key]
 
 	range_width = range_end - range_start
-	flag_range_changed = false
+	changes &= ~flags.RANGE
+	changes |= flags.YAXIS | flags.PLOT
 
 func _recalc_yaxis():
 	if style.yticks_show_extents:
@@ -521,10 +485,9 @@ func _recalc_yaxis():
 			ydiv_major_lines[i * 2] = l
 			ydiv_major_lines[i * 2 + 1] = r
 
-	flag_yaxis_changed = false
+	changes &= ~flags.YAXIS
 
 func _recalc_layout():
-	flag_layout_changed = false
 	if not is_node_ready(): return
 	# Plot positions and sizes to help with  other calculations.
 	plot_width = size.x - style.margin_left - style.margin_right
@@ -545,11 +508,11 @@ func _recalc_layout():
 	if style.title_enabled:
 		_recalc_title()
 
-	if style.legend_enabled:
-		_recalc_legend()
-
 	if animate_enabled:
 		_animate_update()
+
+	changes &= ~flags.LAYOUT
+	changes |= flags.XAXIS | flags.YAXIS | flags.PLOT
 
 # Optional Recalculations
 # =======================
@@ -573,12 +536,8 @@ func _recalc_title():
 		_:
 			title_position = Vector2(half_width, half_height + half_title_size )
 
-func _recalc_legend():
-	flag_legend_changed = false
-	pass
-
 func _draw():
-	if flag_recalc: _recalculate()
+	if changes: _recalculate()
 
 	# Backgrounds
 	draw_rect( Rect2(Vector2(0,0), size), style.margin_background )
