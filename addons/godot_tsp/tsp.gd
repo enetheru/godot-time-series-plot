@@ -14,7 +14,9 @@ class_name TimeSeriesPlot extends Control
 
 # FIXME
 # =====
+# on creation the graph is too smol
 # I've noticed that changing the theme doesnt completely update the layout
+# fake data preview fails for a brand new node until range_from data is unckecked adn then checked
 
 # Signals and Flags
 # =================
@@ -197,10 +199,11 @@ var title_position : Vector2 = Vector2(0,0)
 func _enter_tree():
 	if not style: style = TspTheme.new()
 	else: style = style
-	add_theme_color_override("background", Color.HONEYDEW )
 
 func _ready():
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# FIXME this doesnt work to expand by default.
+
 
 	mask = find_child("Mask")
 	if not mask:
