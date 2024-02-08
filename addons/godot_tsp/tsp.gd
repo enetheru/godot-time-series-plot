@@ -8,10 +8,13 @@ class_name TimeSeriesPlot extends Control
 # New graph type, bar graph
 # Controls on the graph itself for changing configuration?
 # Change data size to delete points when they go out of scope rather than have a fixed size.
-# Average the data over an arbitrary span
+# add toggle for averaging the data over an arbitrary span
 # Add the scale of the graph to the legend
+# Formalise testing
 
-
+# FIXME
+# =====
+# I've noticed that changing the theme doesnt completely update the layout
 
 # Signals and Flags
 # =================
@@ -23,6 +26,7 @@ var flag_range_changed : bool = false
 var flag_layout_changed : bool = true
 var flag_legend_changed : bool = true
 var flag_yaxis_changed : bool = false
+var flag_xaxis_changed : bool = false
 
 #####  Color Palette by Paletton.com
 #####  Palette URL: http://paletton.com/#uid=c2F5u380k0kllllaFw0g0qFqFg0w0aF
@@ -73,7 +77,7 @@ var plot_colours : Array[Color] = [
 		flag_data_changed = true
 
 @export_group("Legend", "legend_")
-@export var legend : Dictionary = {'d':Color.DARK_CYAN}
+@export var legend : Dictionary
 
 @export_group("Domain", "domain_")
 @export var domain_label : String = "Domain Label" :
@@ -196,9 +200,7 @@ func _enter_tree():
 	add_theme_color_override("background", Color.HONEYDEW )
 
 func _ready():
-
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_data = [{'d':0,'t':Time.get_ticks_usec()},{'d':1,'t':Time.get_ticks_usec()}]
 
 	mask = find_child("Mask")
 	if not mask:
@@ -226,7 +228,6 @@ func _ready():
 func set_domain( start : int, end : int ):
 	domain_start = start
 	domain_end = end
-	domain_width = domain_end - domain_start
 	queue_recalc_domain()
 
 func set_range( start : int, end : int ):
@@ -322,17 +323,6 @@ func _animate_stop():
 		plot_tween.kill()
 		plot.position = Vector2(0, style.margin_top )
 
-func _extents( data : Array[Dictionary], key ) -> Dictionary :
-	if not key in  data[0]: return {"start":0, "end":data.size()}
-	var extents : Dictionary
-	extents = {"start":data[0][key], "end":data[0][key],"width":data[0][key]}
-	for i in data:
-		if i[key] < extents["start"]:
-			extents["start"] = i[key]
-		if i[key] > extents["end"]:
-			extents["end"] = i[key]
-	return extents
-
 # Fake Data
 # =========
 func _fake_add_data( value ):
@@ -383,23 +373,28 @@ func queue_recalc_data():
 func queue_recalc_domain():
 	flag_domain_changed = true
 	queue_recalc()
+	queue_recalc_yaxis()
 	queue_recalc_plot()
 
 func queue_recalc_range():
 	flag_range_changed = true
 	queue_recalc()
 	queue_recalc_yaxis()
-	queue_recalc_layout()
 	queue_recalc_plot()
 
 func queue_recalc_yaxis():
 	flag_yaxis_changed = true
 	queue_recalc()
 
+func queue_recalc_xaxis():
+	flag_xaxis_changed = true
+	queue_recalc()
+
 func queue_recalc_layout():
 	flag_layout_changed = true
 	queue_recalc()
 	queue_recalc_yaxis()
+	queue_recalc_xaxis()
 	queue_recalc_plot()
 
 func queue_recalc_plot():
@@ -414,6 +409,7 @@ func _recalculate():
 	if flag_domain_changed 	: _recalc_domain()
 	if flag_range_changed 	: _recalc_range()
 	if flag_yaxis_changed	: _recalc_yaxis()
+	if flag_xaxis_changed	: _recalc_xaxis()
 
 func _recalc_data():
 	flag_data_changed = false
@@ -421,11 +417,19 @@ func _recalc_data():
 		pop_front()
 
 func _recalc_domain():
-	flag_domain_changed = false
-	var extents = _extents( _data, 't')
-	if domain_from_data : set_domain( extents['start'], extents['end'] )
+	if domain_from_data and _data.size() > 0:
+		domain_start =  2147483647
+		domain_end = -2147483648
+		for dict in _data:
+			if dict['t'] < domain_start:
+				domain_start = dict['t']
+			if dict['t'] > domain_end:
+				domain_end = dict['t']
 	domain_width = domain_end - domain_start
+	flag_domain_changed = false
 
+func _recalc_xaxis():
+	flag_xaxis_changed = false
 	if style.xaxis_ticks_enabled:
 		domain_start_label = xaxis_label_func.call( domain_start )
 		domain_end_label = xaxis_label_func.call( domain_end )

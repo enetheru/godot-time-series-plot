@@ -97,13 +97,12 @@ func _draw():
 	if style.xaxis_lines_enabled and div_major_values.size() > 0:
 		draw_multiline( div_major_lines, style.div_major_line_color, style.div_major_line_width )
 
-	if style.xaxis_ticks_enabled:
-		_draw_xaxis()
+	if style.xaxis_ticks_enabled: _draw_xaxis()
 
 	# Plot data
 	for key in tsp.legend.keys():
-		if not plots.has(key): continue
-		draw_polyline( plots[key], tsp.legend[key] )
+		if plots.has(key) and plots[key].size() > 1:
+			draw_polyline( plots[key], tsp.legend[key] )
 
 func _draw_xaxis():
 	var style = tsp.style
