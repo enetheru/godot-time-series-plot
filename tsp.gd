@@ -1,6 +1,13 @@
 @tool
 class_name TimeSeriesPlot extends Control
 
+# TUTORIAL
+# ========
+# Push data to the plot using the push function
+# It takes a dictionary where the data items are the dictionary keys
+# and akey of 't' for time, if t is omitted, it will use the current time.
+# ie. myplot.push( {"data1": 0.01, "data2": 0.02} )
+
 # TODO
 # ====
 # text formatting functions for timesteps in x axis
