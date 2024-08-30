@@ -1,6 +1,6 @@
 extends EditorInspectorPlugin
 
-const InspectorScene = preload("res://addons/godot_tsp/scenes/inspector.tscn")
+const InspectorScene = preload("res://addons/time_series_plot/scenes/inspector.tscn")
 
 func _can_handle(object) -> bool:
 	# We support all objects in this example.

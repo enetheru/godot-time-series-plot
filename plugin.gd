@@ -2,9 +2,9 @@
 @tool
 extends EditorPlugin
 
-var inspector_plugin = preload("res://addons/godot_tsp/inspector.gd")
-var type_plugin = preload("res://addons/godot_tsp/tsp.gd")
-var type_icon = preload("res://addons/godot_tsp/icon.svg")
+var inspector_plugin = preload("res://addons/time_series_plot/inspector.gd")
+var type_plugin = preload("res://addons/time_series_plot/tsp.gd")
+var type_icon = preload("res://addons/time_series_plot/icon.svg")
 
 
 func _enter_tree():

@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="TspTheme" load_steps=2 format=3 uid="uid://2o1ndad3n0jc"]
 
-[ext_resource type="Script" path="res://addons/godot_tsp/tsp_theme.gd" id="1_7tpqq"]
+[ext_resource type="Script" path="res://addons/time_series_plot/tsp_theme.gd" id="1_7tpqq"]
 
 [resource]
 script = ExtResource("1_7tpqq")

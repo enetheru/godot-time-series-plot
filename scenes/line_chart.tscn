@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://byxgtfabnbkqf"]
 
-[ext_resource type="Script" path="res://addons/godot_tsp/tsp.gd" id="1_54v2s"]
-[ext_resource type="Resource" uid="uid://dbe7ik5dqn26x" path="res://addons/godot_tsp/tsp_dark.tres" id="2_m8w8b"]
+[ext_resource type="Script" path="res://addons/time_series_plot/tsp.gd" id="1_54v2s"]
+[ext_resource type="Resource" uid="uid://dbe7ik5dqn26x" path="res://addons/time_series_plot/tsp_dark.tres" id="2_m8w8b"]
 
 [node name="TimeSeriesPlot" type="Control"]
 layout_mode = 3

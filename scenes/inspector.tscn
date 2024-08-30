@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://5p4lpxbusi5y"]
 
-[ext_resource type="Script" path="res://addons/godot_tsp/scenes/inspector.gd" id="1_xtg0t"]
+[ext_resource type="Script" path="res://addons/time_series_plot/inspector.gd" id="1_xtg0t"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ixqbx"]
 bg_color = Color(0.305882, 0.329412, 0.372549, 1)
