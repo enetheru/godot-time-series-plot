@@ -33,6 +33,10 @@ func                        ________PROPERTIES_______              ()->void:pass
 	set( value ):
 		plot_background = value
 		cosmetic_change.emit()
+@export_range( 1, 8191 ) var plot_min_inner:int = 50:
+	set( value ):
+		plot_min_inner = value
+		layout_change.emit()
 
 @export_group( "Margins", "margin_" )
 @export var margin_background:Color = Color.DIM_GRAY:

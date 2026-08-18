@@ -1,52 +1,9 @@
-[gd_resource type="Resource" script_class="TspTheme" load_steps=2 format=3 uid="uid://2o1ndad3n0jc"]
+[gd_resource type="Resource" script_class="TspTheme" format=3 uid="uid://2o1ndad3n0jc"]
 
-[ext_resource type="Script" uid="uid://dbf5hgr1byhws" path="res://addons/enetheru.time_series_plot/tsp_theme.gd" id="1_7tpqq"]
+[ext_resource type="Script" uid="uid://dbf5hgr1byhws" path="res://addons/enetheru.time-series-plot/tsp_theme.gd" id="1_jta8w"]
 
 [resource]
-script = ExtResource("1_7tpqq")
-plot_line_color = Color(1, 1, 1, 1)
-plot_line_thickness = 3.0
+script = ExtResource("1_jta8w")
 plot_background = Color(0.439216, 0.501961, 0.564706, 1)
 margin_background = Color(0.411765, 0.411765, 0.411765, 1)
-margin_top = 100
-margin_left = 50
-margin_right = 50
-margin_bottom = 50
-title_enabled = true
-title_font = "Not Implemented"
-title_size = 20
-title_location = 0
-title_color = Color(1, 1, 1, 1)
-div_major_line_width = 2.0
-div_major_line_color = Color(1, 1, 1, 1)
-div_major_tick_length = 10.0
-div_major_tick_width = 4.0
-div_major_tick_color = Color(1, 1, 1, 1)
-div_major_label_size = 16
-div_major_label_color = Color(1, 1, 1, 1)
-div_major_label_font = "Not Implemented"
-div_minor_line_width = 2.0
-div_minor_line_color = Color(1, 1, 1, 1)
-div_minor_tick_length = 10.0
-div_minor_tick_width = 4.0
-div_minor_tick_color = Color(1, 1, 1, 1)
-div_minor_label_size = 16
-div_minor_label_color = Color(1, 1, 1, 1)
-div_minor_label_font = "Not Implemented"
-xaxis_enabled = true
-xaxis_title_color = Color(1, 1, 1, 1)
-xaxis_title_size = 20
 xaxis_major_every = 10
-xaxis_minor_every = 2
-yaxis_enabled = true
-yaxis_title_color = Color(1, 1, 1, 1)
-yaxis_title_size = 20
-yaxis_major_every = 10
-yaxis_minor_every = 2
-yaxis_show_zero = false
-border_color = Color(1, 1, 1, 1)
-border_thickness = 3.0
-border_north_enabled = false
-border_south_enabled = false
-border_east_enabled = false
-border_west_enabled = false

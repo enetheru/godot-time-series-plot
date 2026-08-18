@@ -23,7 +23,6 @@ extends Control
 ##[br][color=goldenrod]TODO[/color]: Add the scale of the graph to the legend
 ##[br][color=goldenrod]TODO[/color]: Formalise testing
 ##[br][br]
-##[br][color=dark_red]FIXME[/color]: on creation the graph is too smol
 ##[br][color=dark_red]FIXME[/color]: I've noticed that changing the theme doesnt completely update the layout
 ##[br][color=dark_red]FIXME[/color]: fake data preview fails for a brand new node until range_from data is unckecked adn then checked
 
@@ -182,13 +181,24 @@ func _enter_tree() -> void:
 		style = TspTheme.new()
 	else:
 		style = style
-	size = Vector2( style.margin_left + 50 + style.margin_right, style.margin_top + 50 + style.margin_bottom )
+	update_minimum_size()
+	if get_parent() is Container:
+		# Container owns the rect. Expand into the allocated slot.
+		size_flags_horizontal = SIZE_EXPAND_FILL
+		size_flags_vertical = SIZE_EXPAND_FILL
+	# Not in a container: keep scene anchors/offsets. Never assign size.
+
+
+func _get_minimum_size() -> Vector2:
+	if not is_instance_valid( style ):
+		return Vector2.ZERO
+	return Vector2(
+		style.margin_left + style.plot_min_inner + style.margin_right,
+		style.margin_top + style.plot_min_inner + style.margin_bottom
+	)
 
 
 func _ready() -> void:
-	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# FIXME this doesnt work to expand by default.
-
 	var found_mask:Node = find_child( "Mask" )
 	if is_instance_valid( found_mask ) and found_mask is Control:
 		mask = found_mask
@@ -366,7 +376,9 @@ func domain_to_string_relative( value:int ) -> String:
 func                        ________INTERNAL_________              ()->void:pass
 
 func _set_style( value:TspTheme ) -> void:
-	var update_layout:Callable = func() -> void: queue_recalc( Flags.LAYOUT )
+	var update_layout:Callable = func() -> void:
+		update_minimum_size()
+		queue_recalc( Flags.LAYOUT )
 	if not is_instance_valid( value ):
 		style = TspTheme.new()
 	else:
