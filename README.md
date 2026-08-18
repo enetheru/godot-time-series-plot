@@ -59,7 +59,22 @@ Non-float values are ignored when drawing. `t` is the only reserved key.
   At runtime, with **Animate Enabled**, the plot scrolls so you always see the last **Show N Seconds**. **Update Frequency** is how often that window steps.
 
 **Style**
-  A `TspTheme` resource: margins, colours, title, ticks, grid lines, borders. Assign one on the node, or leave it and a default theme is created.
+  A `TspTheme` resource: margins, colours, title, ticks, grid lines, borders. Assign one on the node, or leave it and a default theme is created. Ready-made files live in `res/`.
+
+**default_dark** / **default_light**
+  Editor-like panel. Title, legend, ticks, faint grid.
+
+**steam**
+  Overlay HUD: dark fill, green readout, no title, legend, or x-clock.
+
+**pgfplot**
+  Paper figure: white field, black ink, boxed spines, titles outside.
+
+**high_contrast**
+  Black field, white ink, thick box. Projection and low vision.
+
+**phosphor**
+  Green-on-black telemetry with a faint grid.
 
 There is a starter scene at `scenes/line_chart.tscn` if you want something to poke at.
 
@@ -96,6 +111,9 @@ plot.set_range(low, high)
 
 **tsp_theme.gd**
   `TspTheme` resource. Visuals and layout.
+
+**res/**
+  Ready-made `TspTheme` presets (`default_dark`, `default_light`, `steam`, `pgfplot`, `high_contrast`, `phosphor`).
 
 **tsp_plot.gd**
   Inner polyline surface. Created for you; you do not add this yourself.

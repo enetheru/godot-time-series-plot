@@ -943,7 +943,7 @@ func _draw_yaxis_label() -> void:
 	)
 
 
-## Place a chrome label from theme inside/outside, 3×3 align, and offset.
+## Place a title or axis label from theme inside/outside, 3×3 align, and offset.
 func _draw_placed_label(
 	text:String,
 	font_size:int,

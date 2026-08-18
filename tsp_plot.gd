@@ -13,7 +13,7 @@ extends Control
 ##
 ## Series, domain grid, and domain ticks share this node's transform so they
 ## slide together. The parent [TimeSeriesPlot] mask is a static window
-## over this surface; chrome (title, range axis, legend) stays on the parent.
+## over this surface; title, range axis, and legend stay on the parent.
 #[br][color=goldenrod]TODO[/color]:
 
 
