@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://byxgtfabnbkqf"]
+
+[ext_resource type="Script" uid="uid://bjn36ii3ssqm3" path="res://addons/enetheru.time-series-plot/tsp.gd" id="1_8xqug"]
+[ext_resource type="Script" uid="uid://dbf5hgr1byhws" path="res://addons/enetheru.time-series-plot/tsp_theme.gd" id="2_rfiew"]
+
+[sub_resource type="Resource" id="Resource_sjitm"]
+script = ExtResource("2_rfiew")
+
+[node name="TimeSeriesPlot" type="Control" unique_id=1107547787]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 497.5
+offset_top = 220.0
+offset_right = -504.5
+offset_bottom = -228.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_vertical = 3
+script = ExtResource("1_8xqug")
+style = SubResource("Resource_sjitm")
+title_text = "Chart Title"
+legend = {
+"data": Color(0.49, 0.725, 0.361, 1)
+}
+domain_start = 6857926318
+domain_end = 6867926318
+range_start = -6.850454265663881
+range_end = 4.632673219502139
+animate_update_frequency = 0.5

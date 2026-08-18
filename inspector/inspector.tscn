@@ -1,6 +1,6 @@
-[gd_scene load_steps=3 format=3 uid="uid://5p4lpxbusi5y"]
+[gd_scene format=3 uid="uid://5p4lpxbusi5y"]
 
-[ext_resource type="Script" uid="uid://dq4eknlbxirik" path="res://addons/enetheru.time_series_plot/scenes/inspector.gd" id="1_xtg0t"]
+[ext_resource type="Script" uid="uid://dq4eknlbxirik" path="res://addons/enetheru.time-series-plot/inspector/inspector.gd" id="1_xtg0t"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ixqbx"]
 bg_color = Color(0.305882, 0.329412, 0.372549, 1)
@@ -9,7 +9,7 @@ corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
 
-[node name="Inspector" type="VBoxContainer"]
+[node name="Inspector" type="VBoxContainer" unique_id=1803549974]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -20,56 +20,56 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("1_xtg0t")
 
-[node name="Label" type="RichTextLabel" parent="."]
+[node name="Label" type="RichTextLabel" parent="." unique_id=432057827]
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_ixqbx")
 bbcode_enabled = true
 text = "[font_size=16][center][b]Simulate Fake Data"
 fit_content = true
 
-[node name="CheckButton" type="CheckButton" parent="."]
+[node name="CheckButton" type="CheckButton" parent="." unique_id=1194405203]
 layout_mode = 2
 text = "Preview with fake data"
 
-[node name="fake_min" type="HBoxContainer" parent="."]
+[node name="fake_min" type="HBoxContainer" parent="." unique_id=764208013]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="fake_min"]
+[node name="Label" type="Label" parent="fake_min" unique_id=911969060]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Minimum Value"
 
-[node name="SpinBox" type="SpinBox" parent="fake_min"]
+[node name="SpinBox" type="SpinBox" parent="fake_min" unique_id=490811218]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = -100.0
 allow_greater = true
 allow_lesser = true
 
-[node name="fake_max" type="HBoxContainer" parent="."]
+[node name="fake_max" type="HBoxContainer" parent="." unique_id=397085406]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="fake_max"]
+[node name="Label" type="Label" parent="fake_max" unique_id=915188271]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Maximum Value"
 
-[node name="SpinBox" type="SpinBox" parent="fake_max"]
+[node name="SpinBox" type="SpinBox" parent="fake_max" unique_id=2145768664]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = -100.0
 allow_greater = true
 allow_lesser = true
 
-[node name="fake_deviation" type="HBoxContainer" parent="."]
+[node name="fake_deviation" type="HBoxContainer" parent="." unique_id=520704686]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="fake_deviation"]
+[node name="Label" type="Label" parent="fake_deviation" unique_id=967547121]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Deviation"
 
-[node name="SpinBox" type="SpinBox" parent="fake_deviation"]
+[node name="SpinBox" type="SpinBox" parent="fake_deviation" unique_id=1057670067]
 layout_mode = 2
 size_flags_horizontal = 3
 allow_greater = true

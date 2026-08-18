@@ -2,17 +2,21 @@
 @tool
 extends EditorPlugin
 
-var inspector_plugin = preload("inspector.gd")
-var type_plugin = preload("tsp.gd")
-var type_icon = preload("icon.svg")
+## Registers [TimeSeriesPlot] and its inspector plugin.
+
+const INSPECTOR_PLUGIN:GDScript = preload( "inspector.gd" )
+const TYPE_PLUGIN:GDScript = preload( "tsp.gd" )
+const TYPE_ICON:Texture2D = preload( "icon.svg" )
+
+var _inspector_plugin:EditorInspectorPlugin
 
 
-func _enter_tree():
-	inspector_plugin = inspector_plugin.new()
-	add_inspector_plugin(inspector_plugin)
-	add_custom_type("TimeSeriesPlot", "Control", type_plugin, type_icon )
+func _enter_tree() -> void:
+	_inspector_plugin = INSPECTOR_PLUGIN.new()
+	add_inspector_plugin( _inspector_plugin )
+	add_custom_type( "TimeSeriesPlot", "Control", TYPE_PLUGIN, TYPE_ICON )
 
 
-func _exit_tree():
-	remove_inspector_plugin(inspector_plugin)
-	remove_custom_type("TimeSeriesPlot")
+func _exit_tree() -> void:
+	remove_inspector_plugin( _inspector_plugin )
+	remove_custom_type( "TimeSeriesPlot" )

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="TspTheme" format=3 uid="uid://dbe7ik5dqn26x"]
+
+[ext_resource type="Script" uid="uid://dbf5hgr1byhws" path="res://addons/enetheru.time-series-plot/tsp_theme.gd" id="1_ixsh7"]
+
+[resource]
+resource_name = "Dark Theme"
+script = ExtResource("1_ixsh7")

@@ -1,16 +1,112 @@
-# godot-tsp - TimeSeriesPlot extends Control
+# TimeSeriesPlot
 
-## Description
-I just wanted a graph for tracking data over time, I tried [Easy Charts](https://github.com/fenix-hub/godot-engine.easy-charts) but it didnt appear to show a preview in the editor of what I would see.
+A Godot 4 `Control` that draws named series over time, including in the editor.
 
-## Installation
-Clone the repo into a new folder in your addons directory called 'godot_tsp'
+I wanted a live graph I could actually see while laying out a scene. Other chart addons I tried only painted at runtime. This one is a node: drop it in, push dictionaries, watch the lines.
 
-Your project should look like:
+Plugin folder: `addons/enetheru.time-series-plot/`
+Version is in `plugin.cfg` (currently 1.0.0). Developed against Godot **4.7**.
 
-\<your project root\>/addons/godot_tsp/\<contents of this git repo\>
+---
 
-Then enable it in the project settings / plugins section
+## Install
 
-## Usage
-This plugin adds a new TimeSeriesPlot node, add it to your scene, and push data to it using `$mynode.push({'mykey':data})`.
+1. Put this addon in your project, typically at `res://addons/enetheru.time-series-plot/`. A git submodule is fine.
+2. Enable **TimeSeriesPlot(Control)** under **Project → Project Settings → Plugins**.
+
+That registers the `TimeSeriesPlot` node type. You can also attach `tsp.gd` yourself; `class_name TimeSeriesPlot` is already declared.
+
+---
+
+## Quick start
+
+Add a **TimeSeriesPlot** node, then push samples. Each sample is a dictionary of series names to **floats**. If you omit `t`, the node stamps `Time.get_ticks_usec()`.
+
+```gdscript
+@onready var plot: TimeSeriesPlot = $TimeSeriesPlot
+
+func _process(_delta: float) -> void:
+	plot.push({
+		"fps": Engine.get_frames_per_second(),
+		"used_mb": OS.get_static_memory_usage() / 1048576.0,
+	})
+```
+
+New keys show up on the legend automatically, each with the next colour from the built-in palette. You can override colours by editing the **Legend** dictionary on the node.
+
+To stamp your own time (microseconds):
+
+```gdscript
+plot.push({"t": Time.get_ticks_usec(), "temp": 21.5})
+```
+
+Non-float values are ignored when drawing. `t` is the only reserved key.
+
+---
+
+## What you are looking at
+
+**Domain (X)**
+  Time, in microseconds. With animation on, this is a sliding window of the last *N* seconds. Turn **Domain From Data** on if you would rather fit the axis to the samples you have.
+
+**Range (Y)**
+  The value axis. **Range From Data** (default) grows to fit incoming floats. **Range Include Zero** keeps 0 in view. You can also set start/end by hand.
+
+**Data Size**
+  How many samples to keep (2–2048, default 128). The oldest sample is dropped when the buffer is full.
+
+**Animation**
+  At runtime, with **Animate Enabled**, the plot scrolls so you always see the last **Show N Seconds**. **Update Frequency** is how often that window steps.
+
+**Style**
+  A `TspTheme` resource: margins, colours, title, ticks, grid lines, borders. Assign one on the node, or leave it and a default theme is created.
+
+There is a starter scene at `scenes/line_chart.tscn` if you want something to poke at.
+
+---
+
+## Editor preview
+
+Select the node and look at the inspector. **Preview with fake data** feeds a wandering walk into whatever series are already on the legend (or a single `data` series if the legend is empty). Min, max, and deviation control how wild that walk is.
+
+That is how you see the graph while you tune margins and colours, without running the game.
+
+If a brand-new node looks empty after you turn preview on, toggle **Range From Data** off and on once. That layout refresh is still a bit fussy on first creation.
+
+---
+
+## Talking to the node
+
+```gdscript
+plot.push({"cpu": 0.42})     # append one sample
+plot.pop_front()             # drop the oldest
+plot.clear()                 # drop everything
+plot.set_domain(start_us, end_us)
+plot.set_range(low, high)
+```
+
+`set_domain` / `set_range` also mark the plot dirty so it redraws. Changing the exported domain/range properties does the same.
+
+---
+
+## Files that matter
+
+**tsp.gd**
+  The `TimeSeriesPlot` node. Samples, axes, legend, animation.
+
+**tsp_theme.gd**
+  `TspTheme` resource. Visuals and layout.
+
+**tsp_plot.gd**
+  Inner polyline surface. Created for you; you do not add this yourself.
+
+**inspector.gd** / **scenes/inspector.tscn**
+  The fake-data controls in the inspector.
+
+---
+
+## Not there yet
+
+Line chart only. No fill-under, no bars, no interactive handles on the graph itself. Axis fonts are still the theme fallback. The buffer is a fixed size, not “delete whatever scrolled off the window.”
+
+If you just need “show me these numbers over the last few seconds,” you are in the right place.
