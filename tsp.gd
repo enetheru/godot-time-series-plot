@@ -66,7 +66,7 @@ var plot_colours : Array[Color] = [
 
 @export var style : TspTheme :
 	set(value):
-		var update_layout = func(): queue_recalc( flags.LAYOUT )
+		var update_layout:Callable = func() -> void: queue_recalc( flags.LAYOUT )
 		if not value: style = TspTheme.new()
 		else: style = value
 		if not style.is_connected("cosmetic_change", queue_redraw ):
@@ -280,7 +280,7 @@ func push( dict : Dictionary ):
 			queue_recalc( flags.DOMAIN )
 
 func pop_front():
-	var dict := _data.pop_front()
+	var dict:Dictionary = _data.pop_front()
 	if range_from_data:
 		for key in legend.keys():
 			if not dict.has(key) or not dict[key] is float : continue
