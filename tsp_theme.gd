@@ -91,10 +91,10 @@ func                        ________PROPERTIES_______              ()->void:pass
 	set( value ):
 		legend_size = value
 		layout_change.emit()
-@export var legend_color:Color = Color.DIM_GRAY:
+@export var legend_color:Color = Color.WHITE:
 	set( value ):
 		legend_color = value
-		layout_change.emit()
+		cosmetic_change.emit()
 
 @export_group( "Division Major", "div_major_" )
 @export var div_major_line_width:float = 2.0:

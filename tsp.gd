@@ -1016,7 +1016,7 @@ func _draw_legend() -> void:
 		var color:Color = legend[key]
 		var pos:Vector2 = lpos + Vector2( 0, i * ( line_height + 3 ) )
 		draw_rect( Rect2( pos + Vector2( plot_width - line_height - margin_right, 0 ), rsize ), color )
-		draw_rect( Rect2( pos + Vector2( plot_width - line_height - margin_right, 0 ), rsize ), Color.BLACK, false, 2 )
+		draw_rect( Rect2( pos + Vector2( plot_width - line_height - margin_right, 0 ), rsize ), style.border_color, false, 2 )
 		draw_string(
 			default_font,
 			pos + Vector2( 0, line_height - descent - 1 ),
