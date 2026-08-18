@@ -9,10 +9,11 @@ extends Control
 ##│  |_|/__/ .__/_| |_\___/\__|
 ##│        |_|
 ##╰──────────────────────────────
-##[/codeblock]Inner plot surface that draws polylines for a [TimeSeriesPlot].
+##[/codeblock]Scrolling interior of a [TimeSeriesPlot].
 ##
-## Recalculates series points and domain division lines when
-## [method queue_recalc] is requested.
+## Series, domain grid, and domain ticks share this node's transform so they
+## slide together. The parent [TimeSeriesPlot] mask is a static window
+## over this surface; chrome (title, range axis, legend) stays on the parent.
 #[br][color=goldenrod]TODO[/color]:
 
 
@@ -179,7 +180,7 @@ func                        ________INTERNAL_________              ()->void:pass
 func _draw_xaxis() -> void:
 	var style:TspTheme = tsp.style
 
-	if style.margin_bottom < style.div_major_tick_length + style.div_major_label_size:
+	if tsp._mb < style.div_major_tick_length + style.div_major_label_size:
 		return
 	for i:int in range( 0, div_major_values.size() ):
 		_draw_tick(

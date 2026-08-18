@@ -84,7 +84,7 @@ var changes:int = Flags.NONE
 @export var legend:Dictionary
 
 @export_group( "Domain", "domain_" )
-@export var domain_label:String = "Domain Label":
+@export var domain_label:String = "":
 	set = _set_domain_label
 
 @export var domain_from_data:bool = false:
@@ -99,7 +99,7 @@ var changes:int = Flags.NONE
 var domain_width:int = 2.0
 
 @export_group( "Range", "range_" )
-@export var range_label:String = "Range Label":
+@export var range_label:String = "":
 	set = _set_range_label
 
 @export var range_from_data:bool = true:
@@ -147,6 +147,10 @@ var plot_tl:Vector2
 var plot_bl:Vector2
 var plot_tr:Vector2
 var plot_br:Vector2
+var _ml:int
+var _mt:int
+var _mr:int
+var _mb:int
 
 # x-axis
 var xaxis_label_func:Callable = domain_to_string_relative
@@ -192,9 +196,10 @@ func _enter_tree() -> void:
 func _get_minimum_size() -> Vector2:
 	if not is_instance_valid( style ):
 		return Vector2.ZERO
+	_fit_margins()
 	return Vector2(
-		style.margin_left + style.plot_min_inner + style.margin_right,
-		style.margin_top + style.plot_min_inner + style.margin_bottom
+		_ml + style.plot_min_inner + _mr,
+		_mt + style.plot_min_inner + _mb
 	)
 
 
@@ -243,8 +248,6 @@ func _draw() -> void:
 
 	if not domain_label.is_empty():
 		_draw_xaxis_label()
-	if style.xaxis_ticks_enabled:
-		_draw_xaxis_ticks()
 
 	if not range_label.is_empty():
 		_draw_yaxis_label()
@@ -341,17 +344,16 @@ func queue_recalc( bitmask:int ) -> void:
 
 ## Format a domain value as elapsed time from application start.
 func domain_to_string( value:int ) -> String:
-	# Time since the application began
-	var seconds:int = ( value / 1000000 ) % 60
-	var mins:int = ( value / 60000000 ) % 60
-	var hours:int = ( value / 3600000000 )
-	# TODO Convert usecs to hours:mins:seconds
-	if abs( hours ) > 0:
-		return "%d:%d:%d" % [hours, mins, seconds]
-	if abs( mins ) > 0:
-		return "%d:%d" % [mins, seconds]
-
-	return "%d s" % ( value / 1000000 )
+	var sign_str:String = "-" if value < 0 else ""
+	var abs_us:int = absi( value )
+	var seconds:int = ( abs_us / 1000000 ) % 60
+	var mins:int = ( abs_us / 60000000 ) % 60
+	var hours:int = abs_us / 3600000000
+	if hours > 0:
+		return "%s%d:%02d:%02d" % [sign_str, hours, mins, seconds]
+	if mins > 0:
+		return "%s%d:%02d" % [sign_str, mins, seconds]
+	return "%s%d s" % [sign_str, abs_us / 1000000 ]
 
 
 ## Format a range value for an axis label.
@@ -392,7 +394,8 @@ func _set_style( value:TspTheme ) -> void:
 
 func _set_title_text( value:String ) -> void:
 	title_text = value
-	_recalc_title()
+	update_minimum_size()
+	queue_recalc( Flags.LAYOUT )
 
 
 func _set_data_size( value:int ) -> void:
@@ -402,7 +405,8 @@ func _set_data_size( value:int ) -> void:
 
 func _set_domain_label( value:String ) -> void:
 	domain_label = value
-	queue_redraw()
+	update_minimum_size()
+	queue_recalc( Flags.LAYOUT )
 
 
 func _set_domain_from_data( value:bool ) -> void:
@@ -422,7 +426,8 @@ func _set_domain_end( value:int ) -> void:
 
 func _set_range_label( value:String ) -> void:
 	range_label = value
-	queue_redraw()
+	update_minimum_size()
+	queue_recalc( Flags.LAYOUT )
 
 
 func _set_range_from_data( value:bool ) -> void:
@@ -470,7 +475,7 @@ func _animate_start() -> void:
 		return
 	if is_instance_valid( plot_tween ) and plot_tween.is_valid():
 		plot_tween.kill()
-		plot.position = Vector2( 0, style.margin_top )
+		plot.position = Vector2( 0, _mt )
 	# Set the display domain
 	domain_from_data = false
 	domain_end = Time.get_ticks_usec()
@@ -482,9 +487,9 @@ func _animate_start() -> void:
 
 	plot_tween = create_tween()
 	plot_tween.set_loops()
-	plot_tween.tween_property( plot, "position", Vector2( -travel_distance, style.margin_top ), animate_update_frequency )
+	plot_tween.tween_property( plot, "position", Vector2( -travel_distance, _mt ), animate_update_frequency )
 	plot_tween.loop_finished.connect( func( _val:int ) -> void:
-		plot.position = Vector2( 0, style.margin_top )
+		plot.position = Vector2( 0, _mt )
 		domain_end = Time.get_ticks_usec()
 		domain_start = domain_end - animate_show_n_seconds * 1000000
 	)
@@ -493,14 +498,14 @@ func _animate_start() -> void:
 func _animate_update() -> void:
 	if is_instance_valid( plot_tween ) and plot_tween.is_valid():
 		plot_tween.kill()
-		plot.position = Vector2( 0, style.margin_top )
+		plot.position = Vector2( 0, _mt )
 		_animate_start()
 
 
 func _animate_stop() -> void:
 	if is_instance_valid( plot_tween ) and plot_tween.is_valid():
 		plot_tween.kill()
-		plot.position = Vector2( 0, style.margin_top )
+		plot.position = Vector2( 0, _mt )
 
 #endregion Animation
 
@@ -717,27 +722,103 @@ func _recalc_yaxis() -> void:
 	changes &= ~Flags.YAXIS
 
 
+func _label_font() -> Font:
+	var font:Font = default_font
+	if not is_instance_valid( font ):
+		font = ThemeDB.fallback_font
+	return font
+
+
+func _measure_label( text:String, font_size:int ) -> Vector2:
+	var font:Font = _label_font()
+	if not is_instance_valid( font ) or text.is_empty():
+		return Vector2.ZERO
+	return font.get_string_size( text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size )
+
+
+func _claim_outside(
+	need:Vector4,
+	text:String,
+	font_size:int,
+	inside:bool,
+	h_align:HorizontalAlignment,
+	v_align:VerticalAlignment
+) -> Vector4:
+	if inside or text.is_empty():
+		return need
+	if h_align == HORIZONTAL_ALIGNMENT_FILL:
+		h_align = HORIZONTAL_ALIGNMENT_CENTER
+	if v_align == VERTICAL_ALIGNMENT_FILL:
+		v_align = VERTICAL_ALIGNMENT_CENTER
+	var sz:Vector2 = _measure_label( text, font_size )
+	var pad:float = 4.0
+	if v_align == VERTICAL_ALIGNMENT_CENTER:
+		if h_align == HORIZONTAL_ALIGNMENT_RIGHT:
+			need.z = maxf( need.z, sz.x + pad )
+		elif h_align != HORIZONTAL_ALIGNMENT_CENTER:
+			need.x = maxf( need.x, sz.x + pad )
+		return need
+	if v_align == VERTICAL_ALIGNMENT_TOP:
+		need.y = maxf( need.y, sz.y + pad )
+	else:
+		need.w += sz.y + pad
+	return need
+
+
+func _fit_margins() -> void:
+	if not is_instance_valid( style ):
+		_ml = 0
+		_mt = 0
+		_mr = 0
+		_mb = 0
+		return
+	var need:Vector4 = Vector4.ZERO
+	if style.xaxis_ticks_enabled:
+		need.w = style.div_major_tick_length + style.div_major_label_size + 3
+	if style.yticks_show_extents or style.yticks_show_divisions or style.yticks_show_zero:
+		var tick_w:float = style.div_major_tick_length + 3
+		var label_w:float = _measure_label( range_end_label, style.div_major_label_size ).x
+		label_w = maxf( label_w, _measure_label( range_start_label, style.div_major_label_size ).x )
+		if label_w <= 0.0:
+			label_w = style.div_major_label_size * 3
+		need.x = tick_w + label_w
+	if style.title_enabled:
+		need = _claim_outside(
+			need, title_text, style.title_size, style.title_inside,
+			style.title_horizontal, style.title_location
+		)
+	need = _claim_outside(
+		need, domain_label, style.xaxis_title_size, style.xaxis_title_inside,
+		style.xaxis_title_horizontal, style.xaxis_title_vertical
+	)
+	need = _claim_outside(
+		need, range_label, style.yaxis_title_size, style.yaxis_title_inside,
+		style.yaxis_title_horizontal, style.yaxis_title_vertical
+	)
+	_ml = style.margin_left + int( ceilf( need.x ) )
+	_mt = style.margin_top + int( ceilf( need.y ) )
+	_mr = style.margin_right + int( ceilf( need.z ) )
+	_mb = style.margin_bottom + int( ceilf( need.w ) )
+
+
 func _recalc_layout() -> void:
 	if not is_node_ready():
 		return
-	# Plot positions and sizes to help with  other calculations.
-	plot_width = size.x - style.margin_left - style.margin_right
-	plot_height = size.y - style.margin_top - style.margin_bottom
-	plot_tl = Vector2( style.margin_left, style.margin_top )
+	_fit_margins()
+	plot_width = maxi( 0, int( size.x ) - _ml - _mr )
+	plot_height = maxi( 0, int( size.y ) - _mt - _mb )
+	plot_tl = Vector2( _ml, _mt )
 	plot_tr = plot_tl + Vector2( plot_width, 0 )
 	plot_bl = plot_tl + Vector2( 0, plot_height )
 	plot_br = plot_tl + Vector2( plot_width, plot_height )
 
 	if is_instance_valid( mask ):
-		mask.position = Vector2( style.margin_left, 0 )
-		mask.size = size - Vector2( style.margin_left + style.margin_right, 0 )
+		mask.position = Vector2( _ml, 0 )
+		mask.size = size - Vector2( _ml + _mr, 0 )
 
 	if is_instance_valid( plot ):
-		plot.position = Vector2( 0, style.margin_top )
+		plot.position = Vector2( 0, _mt )
 		plot.size = Vector2( plot_width, plot_height )
-
-	if style.title_enabled:
-		_recalc_title()
 
 	if animate_enabled:
 		_animate_update()
@@ -827,69 +908,106 @@ func _draw_tick(
 
 
 func _draw_title() -> void:
-	draw_string(
-		default_font, #FIXME style.title_font,
-		title_position,
+	_draw_placed_label(
 		title_text,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		plot_width,
 		style.title_size,
-		style.title_color
+		style.title_color,
+		style.title_inside,
+		style.title_horizontal,
+		style.title_location,
+		style.title_offset
 	)
 
 
 func _draw_xaxis_label() -> void:
-	var title_half:float = style.xaxis_title_size
-	title_half = title_half / 2
-	draw_string(
-		default_font, #FIXME style.xaxis_label_font,
-		plot_bl - Vector2( title_half, title_half ),
+	_draw_placed_label(
 		domain_label,
-		HORIZONTAL_ALIGNMENT_RIGHT,
-		plot_width,
 		style.xaxis_title_size,
-		style.xaxis_title_color
-	)
-
-
-func _draw_xaxis_ticks() -> void:
-	if style.margin_bottom < style.div_major_tick_length + style.div_major_label_size:
-		return
-	_draw_tick(
-		plot_bl,
-		"BELOW",
-		style.div_major_tick_length,
-		style.div_major_tick_width,
-		style.div_major_tick_color,
-		domain_start_label,
-		style.div_major_label_color,
-		style.div_major_label_size
-	)
-	_draw_tick(
-		plot_br,
-		"BELOW",
-		style.div_major_tick_length,
-		style.div_major_tick_width,
-		style.div_major_tick_color,
-		domain_end_label,
-		style.div_major_label_color,
-		style.div_major_label_size
+		style.xaxis_title_color,
+		style.xaxis_title_inside,
+		style.xaxis_title_horizontal,
+		style.xaxis_title_vertical,
+		style.xaxis_title_offset
 	)
 
 
 func _draw_yaxis_label() -> void:
-	var title_size_f:float = style.yaxis_title_size
-	draw_string(
-		default_font,
-		plot_tl + Vector2( title_size_f / 2, title_size_f * 1.5 ),
+	_draw_placed_label(
 		range_label,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		plot_width,
 		style.yaxis_title_size,
 		style.yaxis_title_color,
-		TextServer.JUSTIFICATION_NONE,
-		TextServer.DIRECTION_AUTO,
-		TextServer.ORIENTATION_HORIZONTAL
+		style.yaxis_title_inside,
+		style.yaxis_title_horizontal,
+		style.yaxis_title_vertical,
+		style.yaxis_title_offset
+	)
+
+
+## Place a chrome label from theme inside/outside, 3×3 align, and offset.
+func _draw_placed_label(
+	text:String,
+	font_size:int,
+	color:Color,
+	inside:bool,
+	h_align:HorizontalAlignment,
+	v_align:VerticalAlignment,
+	offset:Vector2
+) -> void:
+	if text.is_empty():
+		return
+	var font:Font = default_font
+	if not is_instance_valid( font ):
+		font = ThemeDB.fallback_font
+	if not is_instance_valid( font ):
+		return
+	if h_align == HORIZONTAL_ALIGNMENT_FILL:
+		h_align = HORIZONTAL_ALIGNMENT_CENTER
+	if v_align == VERTICAL_ALIGNMENT_FILL:
+		v_align = VERTICAL_ALIGNMENT_CENTER
+
+	var text_size:Vector2 = font.get_string_size(
+		text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+	)
+	var ascent:float = font.get_ascent( font_size )
+	var pad:float = 4.0
+	var band_bottom:float = pad
+	if not inside and style.xaxis_ticks_enabled:
+		band_bottom += style.div_major_tick_length + style.div_major_label_size + 3
+
+	var box:Rect2 = Rect2( plot_tl, text_size )
+	var along_side:bool = v_align == VERTICAL_ALIGNMENT_CENTER
+
+	if along_side:
+		box.position.y = plot_tl.y + ( plot_height - text_size.y ) * 0.5
+		match h_align:
+			HORIZONTAL_ALIGNMENT_RIGHT:
+				box.position.x = plot_tr.x + pad if not inside else plot_tr.x - text_size.x - pad
+			HORIZONTAL_ALIGNMENT_CENTER:
+				box.position.x = plot_tl.x + ( plot_width - text_size.x ) * 0.5
+			_:
+				box.position.x = plot_tl.x - text_size.x - pad if not inside else plot_tl.x + pad
+	else:
+		match h_align:
+			HORIZONTAL_ALIGNMENT_RIGHT:
+				box.position.x = plot_tr.x - text_size.x
+			HORIZONTAL_ALIGNMENT_CENTER:
+				box.position.x = plot_tl.x + ( plot_width - text_size.x ) * 0.5
+			_:
+				box.position.x = plot_tl.x
+		if v_align == VERTICAL_ALIGNMENT_TOP:
+			box.position.y = plot_tl.y + pad if inside else plot_tl.y - text_size.y - pad
+		else:
+			box.position.y = plot_br.y - text_size.y - pad if inside else plot_br.y + band_bottom
+
+	# Font.draw_string y is the baseline.
+	draw_string(
+		font,
+		box.position + Vector2( 0, ascent ) + offset,
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		font_size,
+		color
 	)
 
 
@@ -899,7 +1017,7 @@ func _draw_yaxis_lines() -> void:
 			yaxis_zero,
 			yaxis_zero + Vector2( plot_width, 0 ),
 			style.div_major_line_color,
-			style.div_major_tick_width
+			style.div_major_line_width
 		)
 
 	if ydiv_major_lines.is_empty() or ydiv_major_lines.size() % 2:
@@ -910,7 +1028,7 @@ func _draw_yaxis_lines() -> void:
 
 func _draw_yaxis_ticks() -> void:
 	# cancel if there is not enough room in the margin
-	if style.margin_left < style.div_major_tick_length + style.div_major_label_size * 2:
+	if _ml < style.div_major_tick_length + style.div_major_label_size * 2:
 		return
 
 	# min and max ticks
@@ -925,16 +1043,17 @@ func _draw_yaxis_ticks() -> void:
 			style.div_major_label_color,
 			style.div_major_label_size
 		)
-		_draw_tick(
-			plot_bl,
-			"LEFTOF",
-			style.div_major_tick_length,
-			style.div_major_tick_width,
-			style.div_major_tick_color,
-			range_start_label,
-			style.div_major_label_color,
-			style.div_major_label_size
-		)
+		if not is_zero_approx( range_width ):
+			_draw_tick(
+				plot_bl,
+				"LEFTOF",
+				style.div_major_tick_length,
+				style.div_major_tick_width,
+				style.div_major_tick_color,
+				range_start_label,
+				style.div_major_label_color,
+				style.div_major_label_size
+			)
 
 	# Draw Zero Tick if appropriate
 	if style.yticks_show_zero:

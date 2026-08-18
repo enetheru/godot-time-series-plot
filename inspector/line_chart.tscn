@@ -3,9 +3,16 @@
 [ext_resource type="Script" uid="uid://bjn36ii3ssqm3" path="res://addons/enetheru.time-series-plot/tsp.gd" id="1_8xqug"]
 [ext_resource type="Script" uid="uid://dbf5hgr1byhws" path="res://addons/enetheru.time-series-plot/tsp_theme.gd" id="2_rfiew"]
 
-[sub_resource type="Resource" id="Resource_sjitm"]
+[sub_resource type="Resource" id="Resource_8xqug"]
 script = ExtResource("2_rfiew")
-plot_min_inner = null
+plot_background = Color(0.1, 0.1, 0.1, 0.6)
+margin_background = Color(0.1, 0.1, 0.1, 0.6)
+margin_top = 100
+margin_left = 50
+margin_right = 50
+margin_bottom = 72
+div_major_line_color = Color(1, 1, 1, 0.2)
+div_minor_line_color = Color(1, 1, 1, 0.05)
 
 [node name="TimeSeriesPlot" type="Control" unique_id=1107547787]
 layout_mode = 3
@@ -16,13 +23,15 @@ grow_horizontal = 2
 grow_vertical = 2
 size_flags_vertical = 3
 script = ExtResource("1_8xqug")
-style = SubResource("Resource_sjitm")
+style = SubResource("Resource_8xqug")
 title_text = "Chart Title"
 legend = {
 "data": Color(0.49, 0.725, 0.361, 1)
 }
-domain_start = 7604564579
-domain_end = 7614564579
-range_start = 0.0
-range_end = 22.014295732694475
+domain_label = "Domain Label"
+domain_start = 453277644
+domain_end = 463277644
+range_label = "Range Label"
+range_start = -2.8535786488151498
+range_end = 9.334832993108835
 animate_update_frequency = 0.5

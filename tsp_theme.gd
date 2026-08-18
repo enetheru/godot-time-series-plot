@@ -44,19 +44,20 @@ func                        ________PROPERTIES_______              ()->void:pass
 	set( value ):
 		margin_background = value
 		cosmetic_change.emit()
-@export_range( 0, 8191 ) var margin_top:int = 100:
+## Extra padding on top of the space reserved for outside labels and ticks.
+@export_range( 0, 8191 ) var margin_top:int = 8:
 	set( value ):
 		margin_top = value
 		layout_change.emit()
-@export_range( 0, 8191 ) var margin_left:int = 50:
+@export_range( 0, 8191 ) var margin_left:int = 8:
 	set( value ):
 		margin_left = value
 		layout_change.emit()
-@export_range( 0, 8191 ) var margin_right:int = 50:
+@export_range( 0, 8191 ) var margin_right:int = 8:
 	set( value ):
 		margin_right = value
 		layout_change.emit()
-@export_range( 0, 8191 ) var margin_bottom:int = 50:
+@export_range( 0, 8191 ) var margin_bottom:int = 8:
 	set( value ):
 		margin_bottom = value
 		layout_change.emit()
@@ -77,6 +78,18 @@ func                        ________PROPERTIES_______              ()->void:pass
 @export var title_location:VerticalAlignment = VERTICAL_ALIGNMENT_TOP:
 	set( value ):
 		title_location = value
+		layout_change.emit()
+@export var title_inside:bool = false:
+	set( value ):
+		title_inside = value
+		layout_change.emit()
+@export var title_horizontal:HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER:
+	set( value ):
+		title_horizontal = value
+		layout_change.emit()
+@export var title_offset:Vector2 = Vector2.ZERO:
+	set( value ):
+		title_offset = value
 		layout_change.emit()
 @export var title_color:Color = Color.WHITE:
 	set( value ):
@@ -132,7 +145,7 @@ func                        ________PROPERTIES_______              ()->void:pass
 		cosmetic_change.emit()
 
 @export_group( "Division Minor", "div_minor_" )
-@export var div_minor_line_width:float = 2.0:
+@export var div_minor_line_width:float = 1.0:
 	set( value ):
 		div_minor_line_width = value
 		cosmetic_change.emit()
@@ -144,7 +157,7 @@ func                        ________PROPERTIES_______              ()->void:pass
 	set( value ):
 		div_minor_tick_length = value
 		cosmetic_change.emit()
-@export var div_minor_tick_width:float = 4.0:
+@export var div_minor_tick_width:float = 1.0:
 	set( value ):
 		div_minor_tick_width = value
 		cosmetic_change.emit()
@@ -174,7 +187,23 @@ func                        ________PROPERTIES_______              ()->void:pass
 @export var xaxis_title_size:int = 20:
 	set( value ):
 		xaxis_title_size = value
-		cosmetic_change.emit()
+		layout_change.emit()
+@export var xaxis_title_inside:bool = false:
+	set( value ):
+		xaxis_title_inside = value
+		layout_change.emit()
+@export var xaxis_title_horizontal:HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER:
+	set( value ):
+		xaxis_title_horizontal = value
+		layout_change.emit()
+@export var xaxis_title_vertical:VerticalAlignment = VERTICAL_ALIGNMENT_BOTTOM:
+	set( value ):
+		xaxis_title_vertical = value
+		layout_change.emit()
+@export var xaxis_title_offset:Vector2 = Vector2.ZERO:
+	set( value ):
+		xaxis_title_offset = value
+		layout_change.emit()
 
 @export_subgroup( "Lines", "xaxis_" )
 @export var xaxis_lines_enabled:bool = true:
@@ -205,7 +234,23 @@ func                        ________PROPERTIES_______              ()->void:pass
 @export var yaxis_title_size:int = 20:
 	set( value ):
 		yaxis_title_size = value
-		cosmetic_change.emit()
+		layout_change.emit()
+@export var yaxis_title_inside:bool = false:
+	set( value ):
+		yaxis_title_inside = value
+		layout_change.emit()
+@export var yaxis_title_horizontal:HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT:
+	set( value ):
+		yaxis_title_horizontal = value
+		layout_change.emit()
+@export var yaxis_title_vertical:VerticalAlignment = VERTICAL_ALIGNMENT_CENTER:
+	set( value ):
+		yaxis_title_vertical = value
+		layout_change.emit()
+@export var yaxis_title_offset:Vector2 = Vector2.ZERO:
+	set( value ):
+		yaxis_title_offset = value
+		layout_change.emit()
 
 @export_subgroup( "Lines", "ylines_" )
 @export var ylines_show_zero:bool = true:
@@ -284,6 +329,8 @@ signal layout_change
 
 func _init() -> void:
 	var ink:Color = _theme_color( &"font_color", &"Label", Color.WHITE )
+	var grid:Color = _theme_color( &"grid_major", &"GraphEdit", Color( 1, 1, 1, 0.2 ) )
+	var grid_dim:Color = _theme_color( &"grid_minor", &"GraphEdit", Color( 1, 1, 1, 0.05 ) )
 	var panel:Color = _theme_style_bg( &"panel", &"Panel", Color.DIM_GRAY )
 	var plot:Color = _theme_style_bg( &"panel", &"GraphEdit", panel )
 	title_color = ink
@@ -292,10 +339,10 @@ func _init() -> void:
 	yaxis_title_color = ink
 	div_major_label_color = ink
 	div_minor_label_color = ink
-	div_major_line_color = ink
 	div_major_tick_color = ink
-	div_minor_line_color = ink
 	div_minor_tick_color = ink
+	div_major_line_color = grid
+	div_minor_line_color = grid_dim
 	border_color = ink
 	margin_background = panel
 	plot_background = plot

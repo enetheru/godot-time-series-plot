@@ -6,4 +6,8 @@
 script = ExtResource("1_jta8w")
 plot_background = Color(0.439216, 0.501961, 0.564706, 1)
 margin_background = Color(0.411765, 0.411765, 0.411765, 1)
+div_major_line_width = 2.0
+div_major_tick_width = 4.0
+div_minor_line_width = 2.0
+div_minor_tick_width = 4.0
 xaxis_major_every = 10
