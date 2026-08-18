@@ -13,6 +13,7 @@ extends Resource
 ##
 ## Emits [signal cosmetic_change] for colour and width updates, and
 ## [signal layout_change] when margins or tick layout change.
+## Colour defaults come from the project theme, then [ThemeDB] default theme.
 #[br][color=goldenrod]TODO[/color]:
 
 
@@ -97,7 +98,7 @@ func                        ________PROPERTIES_______              ()->void:pass
 		cosmetic_change.emit()
 
 @export_group( "Division Major", "div_major_" )
-@export var div_major_line_width:float = 2.0:
+@export var div_major_line_width:float = 1.0:
 	set( value ):
 		div_major_line_width = value
 		cosmetic_change.emit()
@@ -109,7 +110,7 @@ func                        ________PROPERTIES_______              ()->void:pass
 	set( value ):
 		div_major_tick_length = value
 		cosmetic_change.emit()
-@export var div_major_tick_width:float = 4.0:
+@export var div_major_tick_width:float = 2.0:
 	set( value ):
 		div_major_tick_width = value
 		cosmetic_change.emit()
@@ -279,3 +280,51 @@ signal cosmetic_change
 
 ## Margins or tick layout changed; the plot should recalculate layout.
 signal layout_change
+
+
+func _init() -> void:
+	var ink:Color = _theme_color( &"font_color", &"Label", Color.WHITE )
+	var panel:Color = _theme_style_bg( &"panel", &"Panel", Color.DIM_GRAY )
+	var plot:Color = _theme_style_bg( &"panel", &"GraphEdit", panel )
+	title_color = ink
+	legend_color = ink
+	xaxis_title_color = ink
+	yaxis_title_color = ink
+	div_major_label_color = ink
+	div_minor_label_color = ink
+	div_major_line_color = ink
+	div_major_tick_color = ink
+	div_minor_line_color = ink
+	div_minor_tick_color = ink
+	border_color = ink
+	margin_background = panel
+	plot_background = plot
+
+
+func _theme_color( theme_name:StringName, theme_type:StringName, fallback:Color ) -> Color:
+	for theme:Theme in _lookup_themes():
+		if theme.has_color( theme_name, theme_type ):
+			return theme.get_color( theme_name, theme_type )
+	return fallback
+
+
+func _theme_style_bg( theme_name:StringName, theme_type:StringName, fallback:Color ) -> Color:
+	for theme:Theme in _lookup_themes():
+		if not theme.has_stylebox( theme_name, theme_type ):
+			continue
+		var box:StyleBox = theme.get_stylebox( theme_name, theme_type )
+		if box is StyleBoxFlat:
+			var flat:StyleBoxFlat = box
+			return flat.bg_color
+	return fallback
+
+
+func _lookup_themes() -> Array[Theme]:
+	var out:Array[Theme] = []
+	var project:Theme = ThemeDB.get_project_theme()
+	if is_instance_valid( project ):
+		out.append( project )
+	var default_theme:Theme = ThemeDB.get_default_theme()
+	if is_instance_valid( default_theme ) and default_theme != project:
+		out.append( default_theme )
+	return out
