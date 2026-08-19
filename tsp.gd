@@ -133,6 +133,8 @@ var fake_cont_deviation:float = 1.0
 var fake_data_tween:Tween
 
 var _data:Array[Dictionary]
+var _window_underfilled:bool = false
+var _window_held_us:int = 0
 
 # Cached Volatile Objects
 var plot_tween:Tween
@@ -256,6 +258,16 @@ func _draw() -> void:
 
 	if style.legend_enabled:
 		_draw_legend()
+
+	if _window_underfilled:
+		_draw_window_underfilled()
+
+
+func _get_configuration_warnings() -> PackedStringArray:
+	var out:PackedStringArray = PackedStringArray()
+	if _window_underfilled:
+		out.append( _window_coverage_text() )
+	return out
 
 
 #         ███    ███ ███████ ████████ ██   ██  ██████  ██████  ███████         #
@@ -592,6 +604,7 @@ func _recalculate() -> void:
 		_recalc_xaxis()
 	if changes & Flags.PLOT:
 		plot.queue_recalc()
+	_refresh_window_coverage()
 	changes = Flags.NONE
 
 
@@ -823,6 +836,7 @@ func _recalc_layout() -> void:
 	if animate_enabled:
 		_animate_update()
 
+
 	changes &= ~Flags.LAYOUT
 	changes |= Flags.XAXIS | Flags.YAXIS | Flags.PLOT
 
@@ -846,6 +860,50 @@ func _recalc_title() -> void:
 				title_position.y = height - style.margin_bottom - half_title_size
 		_:
 			title_position = Vector2( half_width, half_height + half_title_size )
+
+
+func _refresh_window_coverage() -> void:
+	var underfilled:bool = false
+	_window_held_us = 0
+	if _data.size() >= data_size and _data.size() >= 2 and domain_width > 0:
+		var oldest_t:int = 0
+		var newest_t:int = 0
+		var have_t:bool = false
+		for dict:Dictionary in _data:
+			if not dict.has( &'t' ):
+				continue
+			var sample_t:int = 0
+			sample_t = dict[&'t']
+			if not have_t:
+				oldest_t = sample_t
+				newest_t = sample_t
+				have_t = true
+				continue
+			if sample_t < oldest_t:
+				oldest_t = sample_t
+			if sample_t > newest_t:
+				newest_t = sample_t
+		if have_t:
+			_window_held_us = newest_t - oldest_t
+			var pad:int = 250000
+			if animate_enabled:
+				pad = int( animate_update_frequency * 1000000.0 )
+			underfilled = _window_held_us + pad < domain_width
+	if underfilled == _window_underfilled:
+		return
+	_window_underfilled = underfilled
+	update_configuration_warnings()
+	if underfilled:
+		push_warning( "%s: %s" % [ name, _window_coverage_text() ] )
+
+
+func _window_coverage_text() -> String:
+	var held_s:float = _window_held_us / 1000000.0
+	var window_s:float = domain_width / 1000000.0
+	return "buffer %.1fs < window %.1fs — raise data_size or shorten the domain" % [
+		held_s, window_s
+	]
+
 
 #endregion Recalc
 
@@ -1145,5 +1203,23 @@ func _draw_legend() -> void:
 			style.legend_size,
 			style.legend_color
 		)
+
+
+func _draw_window_underfilled() -> void:
+	var font:Font = default_font
+	if not is_instance_valid( font ):
+		font = ThemeDB.fallback_font
+	if not is_instance_valid( font ):
+		return
+	var font_size:int = style.div_major_label_size
+	draw_string(
+		font,
+		plot_tl + Vector2( 6, font_size + 6 ),
+		_window_coverage_text(),
+		HORIZONTAL_ALIGNMENT_LEFT,
+		plot_width - 12,
+		font_size,
+		Color( 1, 0.75, 0.2 )
+	)
 
 #endregion Draw
