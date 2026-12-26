@@ -610,6 +610,9 @@ func _recalculate() -> void:
 		_recalc_range()
 	if changes & Flags.YAXIS:
 		_recalc_yaxis()
+		if _range_gutter_too_small():
+			_recalc_layout()
+			_recalc_yaxis()
 	if changes & Flags.XAXIS:
 		_recalc_xaxis()
 	if changes & Flags.PLOT:
@@ -704,27 +707,23 @@ func _recalc_yaxis() -> void:
 	ydiv_major_values.clear()
 	ydiv_major_lines.clear()
 
-	if style.ydiv_major_every <= 0:
+	var tick_step:int = _readable_y_step()
+	if tick_step <= 0:
 		return
 
 	# Split this into above and below the zero line
 	var above_start:float = range_start if range_start >= 0 else 0
 	var above_end:float = range_end if range_end >= 0 else 0
-	var above_count:int = ( above_end - above_start ) / style.ydiv_major_every
+	var above_count:int = ( above_end - above_start ) / tick_step
 
 	var below_start:float = range_start if range_start <= 0 else 0
 	var below_end:float = range_end if range_end <= 0 else 0
-	var below_count:int = ( below_end - below_start ) / style.ydiv_major_every
+	var below_count:int = ( below_end - below_start ) / tick_step
 
 	var div_total:int = above_count + below_count
 
 	# skip if there are nodivisions
 	if div_total <= 0:
-		return
-
-	# Skip if the density of the plots is above the pixel density of the graph.
-	# TODO consider using this as an inflection point to change the division factor
-	if div_total > plot_width:
 		return
 
 	ydiv_major_labels.resize( div_total )
@@ -734,10 +733,10 @@ func _recalc_yaxis() -> void:
 	if above_count > 0:
 		# generate above positions based on chart domain
 		var above_start_i:int = above_start
-		var above_pos:float = above_start - ( above_start_i % style.ydiv_major_every )
-		above_pos += style.ydiv_major_every
+		var above_pos:float = above_start - ( above_start_i % tick_step )
+		above_pos += tick_step
 		for i:int in range( above_count ):
-			var value:float = above_pos + i * style.ydiv_major_every
+			var value:float = above_pos + i * tick_step
 			ydiv_major_values[i] = value
 			ydiv_major_labels[i] = range_to_string( value )
 			var value_f:float = value
@@ -749,11 +748,10 @@ func _recalc_yaxis() -> void:
 
 	if below_count > 0:
 		var below_start_i:int = below_start
-		var below_pos:float = below_start - ( below_start_i % style.ydiv_major_every )
-		#below_pos -= style.ydiv_major_every
+		var below_pos:float = below_start - ( below_start_i % tick_step )
 		for j:int in range( below_count ):
 			var i:int = j + above_count
-			var value:float = below_pos + j * style.ydiv_major_every
+			var value:float = below_pos + j * tick_step
 			ydiv_major_values[i] = value
 			ydiv_major_labels[i] = range_to_string( value )
 			var value_f:float = value
@@ -778,6 +776,52 @@ func _measure_label( text:String, font_size:int ) -> Vector2:
 	if not is_instance_valid( font ) or text.is_empty():
 		return Vector2.ZERO
 	return font.get_string_size( text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size )
+
+
+func _readable_y_step() -> int:
+	var span:float = maxf( range_width, 1.0 )
+	var label_h:float = float( style.div_major_label_size ) + 6.0
+	var max_ticks:int = 4
+	if plot_height > 0:
+		max_ticks = clampi( int( float( plot_height ) / label_h ) - 1, 2, 5 )
+	var raw:float = span / float( max_ticks )
+	return _nice_int_step( raw )
+
+
+func _nice_int_step( raw:float ) -> int:
+	if raw <= 1.0:
+		return 1
+	var exponent:float = floor( log( raw ) / log( 10.0 ) )
+	var magnitude:float = pow( 10.0, exponent )
+	var residual:float = raw / magnitude
+	var nice:float = 10.0
+	if residual <= 1.0:
+		nice = 1.0
+	elif residual <= 2.0:
+		nice = 2.0
+	elif residual <= 5.0:
+		nice = 5.0
+	return maxi( 1, int( round( nice * magnitude ) ) )
+
+
+func _range_gutter_too_small() -> bool:
+	if not is_instance_valid( style ):
+		return false
+	var tick_w:float = style.div_major_tick_length + 6.0
+	var needed:int = int( ceilf( tick_w + _widest_range_label() + float( style.margin_left ) ) )
+	return _ml + 1 < needed
+
+
+func _widest_range_label() -> float:
+	var font_size:int = style.div_major_label_size
+	var label_w:float = _measure_label( range_end_label, font_size ).x
+	label_w = maxf( label_w, _measure_label( range_start_label, font_size ).x )
+	label_w = maxf( label_w, _measure_label( "0", font_size ).x )
+	for label:String in ydiv_major_labels:
+		label_w = maxf( label_w, _measure_label( label, font_size ).x )
+	if label_w <= 0.0:
+		label_w = float( font_size ) * 3.0
+	return label_w
 
 
 func _claim_outside(
@@ -818,13 +862,10 @@ func _fit_margins() -> void:
 		return
 	var need:Vector4 = Vector4.ZERO
 	if style.xaxis_ticks_enabled:
-		need.w = style.div_major_tick_length + style.div_major_label_size + 3
+		need.w = style.div_major_tick_length + style.div_major_label_size + 8
 	if style.yticks_show_extents or style.yticks_show_divisions or style.yticks_show_zero:
-		var tick_w:float = style.div_major_tick_length + 3
-		var label_w:float = _measure_label( range_end_label, style.div_major_label_size ).x
-		label_w = maxf( label_w, _measure_label( range_start_label, style.div_major_label_size ).x )
-		if label_w <= 0.0:
-			label_w = style.div_major_label_size * 3
+		var tick_w:float = style.div_major_tick_length + 6
+		var label_w:float = _widest_range_label()
 		need.x = tick_w + label_w
 	if style.title_enabled:
 		need = _claim_outside(
@@ -962,35 +1003,34 @@ func _draw_tick(
 	#FIXME this has to be split so that the lines can be drawn separately from the labels
 	var tick_end:Vector2
 	var label_start:Vector2
-	var label_align:HorizontalAlignment
-	var label_width:float = label_text.length() * label_size
-	var label_half:float = label_width / 2
+	var font:Font = _label_font()
+	var label_width:float = _measure_label( label_text, label_size ).x
+	var label_half:float = label_width / 2.0
 	match alignment:
 		"ABOVE":
 			tick_end = tick_position + Vector2( 0, -1 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_CENTER
 			label_start = tick_end + Vector2( -label_half, -3 )
 		"BELOW":
 			tick_end = tick_position + Vector2( 0, 1 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_CENTER
 			label_start = tick_end + Vector2( -label_half, label_size + 3 )
 		"LEFTOF":
 			tick_end = tick_position + Vector2( -1, 0 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_RIGHT
-			label_start = tick_end + Vector2( -label_width - 3, label_size / 3 )
+			label_start = tick_end + Vector2( -label_width - 4, label_size / 3.0 )
+			label_start.x = maxf( label_start.x, 2.0 )
 		"RIGHTOF":
 			tick_end = tick_position + Vector2( 1, 0 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_LEFT
-			label_start = tick_end + Vector2( 3, label_size / 3 )
+			label_start = tick_end + Vector2( 3, label_size / 3.0 )
+		_:
+			return
 
 	draw_line( tick_position, tick_end, tick_color, tick_width )
 
 	draw_string(
-		default_font,
+		font,
 		label_start,
 		label_text,
-		label_align,
-		label_width,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
 		label_size,
 		label_color
 	)
@@ -1116,8 +1156,8 @@ func _draw_yaxis_lines() -> void:
 
 
 func _draw_yaxis_ticks() -> void:
-	# cancel if there is not enough room in the margin
-	if _ml < style.div_major_tick_length + style.div_major_label_size * 2:
+	# Keep range labels inside the left gutter, clear of the plotted trace.
+	if _ml < style.div_major_tick_length + 8:
 		return
 
 	# min and max ticks
@@ -1157,11 +1197,19 @@ func _draw_yaxis_ticks() -> void:
 			style.div_major_label_size
 		)
 
+	var min_gap:float = float( style.div_major_label_size ) + 4.0
+	var last_label_y:float = plot_tl.y
 	for i:int in range( ydiv_major_values.size() ):
-		if ydiv_major_lines[i * 2].y + style.div_major_label_size > plot_bl.y:
+		var label_y:float = ydiv_major_lines[i * 2].y
+		if label_y + style.div_major_label_size > plot_bl.y:
 			continue
-		if ydiv_major_lines[i * 2].y - style.div_major_label_size < plot_tl.y:
+		if label_y - style.div_major_label_size < plot_tl.y:
 			continue
+		if absf( label_y - plot_tl.y ) < min_gap or absf( label_y - plot_bl.y ) < min_gap:
+			continue
+		if absf( label_y - last_label_y ) < min_gap:
+			continue
+		last_label_y = label_y
 		_draw_tick(
 			ydiv_major_lines[i * 2],
 			"LEFTOF",

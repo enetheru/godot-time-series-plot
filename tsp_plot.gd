@@ -185,17 +185,30 @@ func _draw_xaxis() -> void:
 
 	if tsp._mb < style.div_major_tick_length + style.div_major_label_size:
 		return
+	var last_right:float = -INF
 	for i:int in range( 0, div_major_values.size() ):
+		var label_text:String = div_major_labels[i]
+		var label_width:float = default_font.get_string_size(
+			label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, style.div_major_label_size
+		).x
+		var tick_x:float = div_major_lines[i * 2 + 1].x
+		var label_left:float = tick_x - label_width * 0.5
+		var label_right:float = label_left + label_width
+		if label_left < 1.0 or label_right > size.x - 1.0:
+			continue
+		if label_left < last_right + 6.0:
+			continue
 		_draw_tick(
 			div_major_lines[i * 2 + 1],
 			"BELOW",
 			style.div_major_tick_length,
 			style.div_major_tick_width,
 			style.div_major_tick_color,
-			div_major_labels[i],
+			label_text,
 			style.div_major_label_color,
 			style.div_major_label_size
 		)
+		last_right = label_right
 
 
 func _draw_tick(
@@ -211,35 +224,35 @@ func _draw_tick(
 ) -> void:
 	var tick_end:Vector2
 	var label_start:Vector2
-	var label_align:HorizontalAlignment
-	var label_width:float = label_text.length() * label_size
-	var label_half:float = label_width / 2
+	var font:Font = default_font
+	if not is_instance_valid( font ):
+		font = ThemeDB.fallback_font
+	var label_width:float = font.get_string_size( label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size ).x
+	var label_half:float = label_width / 2.0
 	match alignment:
 		"ABOVE":
 			tick_end = tick_position + Vector2( 0, -1 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_CENTER
 			label_start = tick_end + Vector2( -label_half, -3 )
 		"BELOW":
 			tick_end = tick_position + Vector2( 0, 1 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_CENTER
-			label_start = tick_end + Vector2( -label_half, label_size + 3 )
+			label_start = tick_end + Vector2( -label_half, label_size + 4 )
 		"LEFTOF":
 			tick_end = tick_position + Vector2( -1, 0 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_RIGHT
-			label_start = tick_end + Vector2( -label_width - 3, label_size / 3 )
+			label_start = tick_end + Vector2( -label_width - 4, label_size / 3.0 )
 		"RIGHTOF":
 			tick_end = tick_position + Vector2( 1, 0 ) * tick_length
-			label_align = HORIZONTAL_ALIGNMENT_LEFT
-			label_start = tick_end + Vector2( 3, label_size / 3 )
+			label_start = tick_end + Vector2( 3, label_size / 3.0 )
+		_:
+			return
 
 	draw_line( tick_position, tick_end, tick_color, tick_width )
 
 	draw_string(
-		default_font,
+		font,
 		label_start,
 		label_text,
-		label_align,
-		label_width,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
 		label_size,
 		label_color
 	)
