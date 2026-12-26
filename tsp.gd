@@ -143,6 +143,14 @@ const PLOT_REFRESH_FRAMES:int = 4
 var _next_plot_refresh_usec:int = 0
 var _plot_frames_since_refresh:int = 0
 var _range_scan_needed:bool = true
+# Domain used when the cached polyline was built. Live animation slides that
+# cache every frame instead of waiting for the next rebuild.
+var _plot_built_domain_start:int = 0
+var _plot_built_domain_width:int = 1
+var _plot_cache_valid:bool = false
+# Live clock follow writes the domain every frame. Skip the setter recalc so
+# PERF-02 can keep rebuilding the polyline on its own cadence.
+var _locking_domain:bool = false
 
 # Cached Volatile Objects
 var plot_tween:Tween
@@ -245,8 +253,16 @@ func _ready() -> void:
 
 
 func _process( _delta:float ) -> void:
+	var sliding:bool = animate_enabled and not Engine.is_editor_hint()
+	if sliding:
+		# Follow the clock every frame so the cached stroke can slide smoothly.
+		_animate_follow_now()
+		queue_redraw()
+		if is_instance_valid( plot ):
+			plot.queue_redraw()
 	if changes == Flags.NONE:
-		set_process( false )
+		if not sliding:
+			set_process( false )
 		return
 	_plot_frames_since_refresh += 1
 	if _plot_refresh_due():
@@ -254,8 +270,12 @@ func _process( _delta:float ) -> void:
 
 
 func _draw() -> void:
+	if animate_enabled and not Engine.is_editor_hint():
+		_animate_follow_now()
 	if changes and _plot_refresh_due():
 		_recalculate()
+		if is_node_ready():
+			_mark_plot_built()
 		_next_plot_refresh_usec = Time.get_ticks_usec() + PLOT_REFRESH_USEC
 		_plot_frames_since_refresh = 0
 
@@ -505,17 +525,20 @@ func _set_domain_label( value:String ) -> void:
 
 func _set_domain_from_data( value:bool ) -> void:
 	domain_from_data = value
-	queue_recalc( Flags.DOMAIN )
+	if not _locking_domain:
+		queue_recalc( Flags.DOMAIN )
 
 
 func _set_domain_start( value:int ) -> void:
 	domain_start = value
-	queue_recalc( Flags.DOMAIN )
+	if not _locking_domain:
+		queue_recalc( Flags.DOMAIN )
 
 
 func _set_domain_end( value:int ) -> void:
 	domain_end = value
-	queue_recalc( Flags.DOMAIN )
+	if not _locking_domain:
+		queue_recalc( Flags.DOMAIN )
 
 
 func _set_range_label( value:String ) -> void:
@@ -569,38 +592,59 @@ func _animate_start() -> void:
 		return
 	if is_instance_valid( plot_tween ) and plot_tween.is_valid():
 		plot_tween.kill()
-		plot.position = Vector2( 0, _mt )
-	# Set the display domain
+		plot_tween = null
+	plot.position = Vector2( 0, _mt )
+	_animate_follow_now()
+	_mark_plot_built()
+	set_process( true )
+	queue_redraw()
+	plot.queue_redraw()
+
+
+## Keep the visible window locked to the current clock. The polyline rebuild
+## stays on the PERF-02 cadence; [method scroll_offset_x] slides that cache.
+func _animate_follow_now() -> void:
+	if not animate_enabled:
+		return
+	_locking_domain = true
 	domain_from_data = false
 	domain_end = Time.get_ticks_usec()
 	domain_start = domain_end - animate_show_n_seconds * 1000000
-	# How many data points do we need to fill the space?
-	var split:float = animate_show_n_seconds / animate_update_frequency
-	# How much do we move the plot
-	var travel_distance:float = 0.0
-	if split > 0.0:
-		travel_distance = plot.size.x / split
+	domain_width = maxi( 1, domain_end - domain_start )
+	_locking_domain = false
 
-	plot_tween = create_tween()
-	plot_tween.set_loops()
-	plot_tween.tween_property( plot, "position", Vector2( -travel_distance, _mt ), animate_update_frequency )
-	plot_tween.loop_finished.connect( func( _val:int ) -> void:
-		plot.position = Vector2( 0, _mt )
-		domain_end = Time.get_ticks_usec()
-		domain_start = domain_end - animate_show_n_seconds * 1000000
-	)
+
+## Horizontal pixel shift for geometry built at [_plot_built_domain_start].
+func scroll_offset_x() -> float:
+	if not animate_enabled or Engine.is_editor_hint():
+		return 0.0
+	if not _plot_cache_valid or plot_width <= 0 or _plot_built_domain_width <= 0:
+		return 0.0
+	var delta_us:int = domain_start - _plot_built_domain_start
+	return -float( delta_us ) / float( _plot_built_domain_width ) * float( plot_width )
+
+
+func _mark_plot_built() -> void:
+	_plot_built_domain_start = domain_start
+	_plot_built_domain_width = maxi( 1, domain_width )
+	_plot_cache_valid = true
 
 
 func _animate_update() -> void:
 	if is_instance_valid( plot_tween ) and plot_tween.is_valid():
 		plot_tween.kill()
+		plot_tween = null
+	if is_instance_valid( plot ):
 		plot.position = Vector2( 0, _mt )
+	if animate_enabled and not Engine.is_editor_hint():
 		_animate_start()
 
 
 func _animate_stop() -> void:
 	if is_instance_valid( plot_tween ) and plot_tween.is_valid():
 		plot_tween.kill()
+		plot_tween = null
+	if is_instance_valid( plot ):
 		plot.position = Vector2( 0, _mt )
 
 #endregion Animation

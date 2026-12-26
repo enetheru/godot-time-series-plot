@@ -69,6 +69,12 @@ func _draw() -> void:
 		recalc_flag = false
 		recalc_all()
 
+	# Slide the cached stroke, grid, and ticks with the live clock. Rebuilding
+	# the polyline stays on the parent refresh cadence.
+	var scroll_x:float = tsp.scroll_offset_x()
+	if not is_zero_approx( scroll_x ):
+		draw_set_transform( Vector2( scroll_x, 0.0 ) )
+
 	if style.xaxis_lines_enabled and div_major_values.size() > 0:
 		draw_multiline( div_major_lines, style.div_major_line_color, style.div_major_line_width )
 
@@ -78,6 +84,9 @@ func _draw() -> void:
 	for key:Variant in tsp.legend.keys():
 		if plots.has( key ) and plots[key].size() > 1:
 			draw_polyline( plots[key], tsp.legend[key] )
+
+	if not is_zero_approx( scroll_x ):
+		draw_set_transform( Vector2.ZERO )
 
 
 #         ███    ███ ███████ ████████ ██   ██  ██████  ██████  ███████         #
@@ -227,7 +236,7 @@ func _draw_xaxis() -> void:
 		var label_width:float = default_font.get_string_size(
 			label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, style.div_major_label_size
 		).x
-		var tick_x:float = div_major_lines[i * 2 + 1].x
+		var tick_x:float = div_major_lines[i * 2 + 1].x + tsp.scroll_offset_x()
 		var label_left:float = tick_x - label_width * 0.5
 		var label_right:float = label_left + label_width
 		if label_left < 1.0 or label_right > size.x - 1.0:
