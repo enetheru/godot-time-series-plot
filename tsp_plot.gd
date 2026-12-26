@@ -96,42 +96,78 @@ func queue_recalc() -> void:
 func recalc_all() -> void:
 	if not is_instance_valid( tsp ):
 		return
+	# Range offset has to be current before points are mapped, or the first
+	# rebuild after a range change draws with the previous axis.
+	centre_offset.y = 1.0 #zero line at bottom of rect
+	if tsp.range_width != 0.0:
+		centre_offset.y += tsp.range_start / tsp.range_width
 	calc_multiplot( tsp._data )
 	calc_major_div()
-	centre_offset.y = 1.0 #zero line at bottom of rect
-	centre_offset.y += tsp.range_start / tsp.range_width
 
 
 func calc_multiplot( data:Array[Dictionary] ) -> void:
-	for key:Variant in tsp.legend.keys():
-		if not plots.has( key ):
-			var points:PackedVector2Array = PackedVector2Array()
-			points.resize( data.size() )
+	plots.clear()
+	var keys:Array = tsp.legend.keys()
+	for key:Variant in keys:
+		plots[key] = PackedVector2Array()
+
+	if data.is_empty() or size.x <= 0.0 or size.y <= 0.0:
+		return
+	if tsp.domain_width <= 0 or tsp.range_width == 0.0:
+		return
+
+	# Samples are chronological. Anything well left of the domain is already
+	# clipped, so the rebuild starts at the first sample that can still show.
+	var margin_us:int = maxi( 1, tsp.domain_width / 10 )
+	var earliest_t:int = tsp.domain_start - margin_us
+	var first:int = 0
+	while first < data.size():
+		var sample_t:int = int( data[first].get( &'t', 0 ) )
+		if sample_t >= earliest_t:
+			break
+		first += 1
+
+	var domain_start_f:float = float( tsp.domain_start )
+	var domain_width_f:float = float( tsp.domain_width )
+	var range_width_f:float = tsp.range_width
+	var last_pixel:Dictionary = {}
+	var last_index:int = data.size() - 1
+
+	for i:int in range( first, data.size() ):
+		var sample:Dictionary = data[i]
+		if not sample.has( &'t' ):
+			sample[&'t'] = 0
+		var sample_t:float = float( sample[&'t'] )
+		var xn:float = ( sample_t - domain_start_f ) / domain_width_f
+		var px:int = int( xn * size.x + centre_offset.x * size.x )
+
+		for key:Variant in keys:
+			if not sample.has( key ):
+				continue
+			var value:Variant = sample[key]
+			var number:float = NAN
+			var value_type:int = typeof( value )
+			if value_type == TYPE_FLOAT:
+				number = value
+			elif value_type == TYPE_INT:
+				number = float( value )
+			if is_nan( number ):
+				continue
+
+			var yn:float = number / range_width_f
+			var point:Vector2 = Vector2(
+				xn * size.x + centre_offset.x * size.x,
+				-yn * size.y + centre_offset.y * size.y
+			)
+			var points:PackedVector2Array = plots[key]
+			# One point per pixel is enough for the stroke. Keep the newest
+			# sample in that pixel, and always keep the latest sample.
+			if last_pixel.has( key ) and int( last_pixel[key] ) == px and i != last_index and points.size() > 0:
+				points[points.size() - 1] = point
+			else:
+				points.append( point )
+				last_pixel[key] = px
 			plots[key] = points
-		plots[key].resize( data.size() )
-
-	for i:int in range( data.size() ):
-		# error checking for dict without 't'
-		var last_t:int = 0
-		if data[i].has( &'t' ):
-			last_t = data[i][&'t']
-		else:
-			data[i][&'t'] = last_t
-		var sample_t:float = data[i][&'t']
-		var domain_start_f:float = tsp.domain_start
-		var xn:float = ( sample_t - domain_start_f ) / tsp.domain_width
-
-		for key:Variant in tsp.legend.keys():
-			if not data[i].has( key ):
-				continue
-			var sample:float = TimeSeriesPlot.sample_number( data[i][key] )
-			if is_nan( sample ):
-				continue
-
-			var yn:float = sample / tsp.range_width
-
-			plots[key][i].x = xn * size.x + centre_offset.x * size.x
-			plots[key][i].y = -yn * size.y + centre_offset.y * size.y
 
 
 func calc_major_div() -> void:

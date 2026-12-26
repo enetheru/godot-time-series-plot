@@ -136,6 +136,13 @@ var fake_data_tween:Tween
 var _data:Array[Dictionary]
 var _window_underfilled:bool = false
 var _window_held_us:int = 0
+# Live plots are pushed every frame. Rebuild geometry a few times a second
+# and reuse the last polyline between those refreshes.
+const PLOT_REFRESH_USEC:int = 250000
+const PLOT_REFRESH_FRAMES:int = 4
+var _next_plot_refresh_usec:int = 0
+var _plot_frames_since_refresh:int = 0
+var _range_scan_needed:bool = true
 
 # Cached Volatile Objects
 var plot_tween:Tween
@@ -237,9 +244,20 @@ func _ready() -> void:
 			_animate_start()
 
 
+func _process( _delta:float ) -> void:
+	if changes == Flags.NONE:
+		set_process( false )
+		return
+	_plot_frames_since_refresh += 1
+	if _plot_refresh_due():
+		queue_redraw()
+
+
 func _draw() -> void:
-	if changes:
+	if changes and _plot_refresh_due():
 		_recalculate()
+		_next_plot_refresh_usec = Time.get_ticks_usec() + PLOT_REFRESH_USEC
+		_plot_frames_since_refresh = 0
 
 	# Backgrounds
 	draw_rect( Rect2( Vector2( 0, 0 ), size ), style.margin_background )
@@ -314,7 +332,7 @@ func push( dict:Dictionary ) -> void:
 	if not dict.has( &'t' ):
 		dict[&'t'] = Time.get_ticks_usec()
 	_data.push_back( dict )
-	queue_recalc( Flags.DATA )
+	changes |= Flags.DATA
 	for key:Variant in dict.keys():
 		if key == &'t':
 			continue
@@ -323,20 +341,23 @@ func push( dict:Dictionary ) -> void:
 		if not legend.has( key ):
 			legend[key] = PLOT_COLOURS[legend.size() % PLOT_COLOURS.size()]
 	if range_from_data:
-		queue_recalc( Flags.RANGE )
+		_note_range_sample( dict )
 	if domain_from_data:
-		queue_recalc( Flags.DOMAIN )
+		changes |= Flags.DOMAIN
+	_schedule_plot_refresh()
 
 
 ## Remove the oldest sample and refresh extents when they depended on it.
 func pop_front() -> void:
 	if _data.is_empty():
 		return
-	_data.pop_front()
-	if range_from_data:
-		queue_recalc( Flags.RANGE )
+	var removed:Dictionary = _data.pop_front()
+	if range_from_data and _sample_holds_range_edge( removed ):
+		_range_scan_needed = true
+		changes |= Flags.RANGE
 	if domain_from_data:
-		queue_recalc( Flags.DOMAIN )
+		changes |= Flags.DOMAIN
+	_schedule_plot_refresh()
 
 
 ## Convert an [code]int[/code] or [code]float[/code] sample to float. Other types return NAN.
@@ -359,7 +380,60 @@ func clear() -> void:
 ## OR [param bitmask] into the dirty flags and request a redraw.
 func queue_recalc( bitmask:int ) -> void:
 	changes |= bitmask
+	if ( bitmask & Flags.RANGE ) != 0:
+		_range_scan_needed = true
+	set_process( true )
 	queue_redraw()
+
+
+## Layout changes rebuild immediately. Live samples wait until both the
+## refresh interval and a few frames have passed, so a slow profiled frame
+## does not rebuild the polyline on every draw.
+func _plot_refresh_due() -> bool:
+	if ( changes & Flags.LAYOUT ) != 0:
+		return true
+	return _plot_frames_since_refresh >= PLOT_REFRESH_FRAMES and Time.get_ticks_usec() >= _next_plot_refresh_usec
+
+
+## Queue a redraw now when the refresh interval has elapsed, otherwise let
+## [method _process] redraw once the cached polyline is due to update.
+func _schedule_plot_refresh() -> void:
+	set_process( true )
+	if _plot_refresh_due():
+		queue_redraw()
+
+
+func _note_range_sample( dict:Dictionary ) -> void:
+	if _range_scan_needed:
+		changes |= Flags.RANGE
+		return
+	var expanded:bool = false
+	for key:Variant in dict.keys():
+		if key == &'t':
+			continue
+		var sample:float = sample_number( dict[key] )
+		if is_nan( sample ):
+			continue
+		if sample < range_start:
+			range_start = sample
+			expanded = true
+		if sample > range_end:
+			range_end = sample
+			expanded = true
+	if expanded:
+		changes |= Flags.RANGE
+
+
+func _sample_holds_range_edge( dict:Dictionary ) -> bool:
+	for key:Variant in dict.keys():
+		if key == &'t':
+			continue
+		var sample:float = sample_number( dict[key] )
+		if is_nan( sample ):
+			continue
+		if is_equal_approx( sample, range_start ) or is_equal_approx( sample, range_end ):
+			return true
+	return false
 
 
 ## Format a domain value as elapsed time from application start.
@@ -625,6 +699,7 @@ func _recalc_data() -> void:
 	while _data.size() > data_size:
 		pop_front()
 	changes &= ~Flags.DATA
+	changes |= Flags.PLOT
 
 
 func _recalc_domain() -> void:
@@ -659,7 +734,7 @@ func _recalc_xaxis() -> void:
 
 func _recalc_range() -> void:
 	var include_zero:bool = range_include_zero
-	if range_from_data:
+	if range_from_data and _range_scan_needed:
 		var have_value:bool = false
 		range_start = 0.0 if include_zero else 0.0
 		range_end = 0.0 if include_zero else 0.0
@@ -681,6 +756,10 @@ func _recalc_range() -> void:
 		if not have_value:
 			range_start = 0.0 if include_zero else -1.0
 			range_end = 1.0
+		_range_scan_needed = false
+	elif range_from_data and include_zero:
+		range_start = minf( range_start, 0.0 )
+		range_end = maxf( range_end, 0.0 )
 
 	range_width = range_end - range_start
 	if is_zero_approx( range_width ):
@@ -938,23 +1017,10 @@ func _refresh_window_coverage() -> void:
 	var underfilled:bool = false
 	_window_held_us = 0
 	if _data.size() >= data_size and _data.size() >= 2 and domain_width > 0:
-		var oldest_t:int = 0
-		var newest_t:int = 0
-		var have_t:bool = false
-		for dict:Dictionary in _data:
-			if not dict.has( &'t' ):
-				continue
-			var sample_t:int = 0
-			sample_t = dict[&'t']
-			if not have_t:
-				oldest_t = sample_t
-				newest_t = sample_t
-				have_t = true
-				continue
-			if sample_t < oldest_t:
-				oldest_t = sample_t
-			if sample_t > newest_t:
-				newest_t = sample_t
+		# Pushes append in time order, so the held window is the first and last sample.
+		var oldest_t:int = int( _data[0].get( &'t', 0 ) )
+		var newest_t:int = int( _data[_data.size() - 1].get( &'t', oldest_t ) )
+		var have_t:bool = _data[0].has( &'t' ) and _data[_data.size() - 1].has( &'t' )
 		if have_t:
 			_window_held_us = newest_t - oldest_t
 			var pad:int = 250000
