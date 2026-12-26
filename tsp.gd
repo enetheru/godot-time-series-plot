@@ -1,4 +1,5 @@
 @tool
+@icon("icon.svg")
 class_name TimeSeriesPlot
 extends Control
 
@@ -23,8 +24,8 @@ extends Control
 ##[br][color=goldenrod]TODO[/color]: Add the scale of the graph to the legend
 ##[br][color=goldenrod]TODO[/color]: Formalise testing
 ##[br][br]
-##[br][color=dark_red]FIXME[/color]: I've noticed that changing the theme doesnt completely update the layout
-##[br][color=dark_red]FIXME[/color]: fake data preview fails for a brand new node until range_from data is unckecked adn then checked
+## Numeric samples may be [code]int[/code] or [code]float[/code]. Other types are ignored when drawing.
+## [member range_from_data] fits the Y axis to the samples currently in the buffer.
 
 enum Flags {
 	NONE = 0,
@@ -96,7 +97,7 @@ var changes:int = Flags.NONE
 @export var domain_end:int = 10000000:
 	set = _set_domain_end
 
-var domain_width:int = 2.0
+var domain_width:int = 2
 
 @export_group( "Range", "range_" )
 @export var range_label:String = "":
@@ -167,7 +168,7 @@ var yaxis_label_func:Callable = range_to_string
 var range_zero_percent:float
 var yaxis_zero:Vector2
 
-var ydiv_major_values:PackedInt32Array
+var ydiv_major_values:PackedFloat32Array
 var ydiv_major_labels:PackedStringArray
 var ydiv_major_lines:PackedVector2Array
 
@@ -229,6 +230,7 @@ func _ready() -> void:
 		plot.tsp = self
 
 	resized.connect( func() -> void: queue_recalc( Flags.LAYOUT ) )
+	queue_recalc( Flags.LAYOUT | Flags.DATA | Flags.DOMAIN | Flags.RANGE )
 
 	if not Engine.is_editor_hint():
 		if animate_enabled:
@@ -285,7 +287,7 @@ func set_domain( start:int, end:int ) -> void:
 
 
 ## Set the visible range extents and queue a range recalc.
-func set_range( start:int, end:int ) -> void:
+func set_range( start:float, end:float ) -> void:
 	range_start = start
 	range_end = end
 	queue_recalc( Flags.RANGE )
@@ -307,6 +309,7 @@ func set_data( new_data:Array[Dictionary] ) -> void:
 
 
 ## Append one sample. Missing [code]t[/code] is filled with the current clock.
+## Series values may be [code]int[/code] or [code]float[/code].
 func push( dict:Dictionary ) -> void:
 	if not dict.has( &'t' ):
 		dict[&'t'] = Time.get_ticks_usec()
@@ -315,31 +318,36 @@ func push( dict:Dictionary ) -> void:
 	for key:Variant in dict.keys():
 		if key == &'t':
 			continue
+		if is_nan( sample_number( dict[key] ) ):
+			continue
 		if not legend.has( key ):
-			legend[key] = PLOT_COLOURS[legend.size()]
+			legend[key] = PLOT_COLOURS[legend.size() % PLOT_COLOURS.size()]
 	if range_from_data:
-		for key:Variant in legend.keys():
-			if not dict.has( key ) or not dict[key] is float:
-				continue
-			if dict[key] < range_start or range_end < dict[key]:
-				queue_recalc( Flags.RANGE )
+		queue_recalc( Flags.RANGE )
 	if domain_from_data:
-		if dict[&'t'] < domain_start or domain_end < dict[&'t']:
-			queue_recalc( Flags.DOMAIN )
+		queue_recalc( Flags.DOMAIN )
 
 
 ## Remove the oldest sample and refresh extents when they depended on it.
 func pop_front() -> void:
-	var dict:Dictionary = _data.pop_front()
+	if _data.is_empty():
+		return
+	_data.pop_front()
 	if range_from_data:
-		for key:Variant in legend.keys():
-			if not dict.has( key ) or not dict[key] is float:
-				continue
-			if dict[key] == range_start or range_end == dict[key]:
-				queue_recalc( Flags.RANGE )
-	if dict.has( &'t' ) and domain_from_data:
-		if dict[&'t'] == domain_start or domain_end == dict[&'t']:
-			queue_recalc( Flags.DOMAIN )
+		queue_recalc( Flags.RANGE )
+	if domain_from_data:
+		queue_recalc( Flags.DOMAIN )
+
+
+## Convert an [code]int[/code] or [code]float[/code] sample to float. Other types return NAN.
+static func sample_number( value:Variant ) -> float:
+	match typeof( value ):
+		TYPE_FLOAT:
+			return value
+		TYPE_INT:
+			return float( value )
+		_:
+			return NAN
 
 
 ## Drop all samples and refresh domain and range.
@@ -495,7 +503,9 @@ func _animate_start() -> void:
 	# How many data points do we need to fill the space?
 	var split:float = animate_show_n_seconds / animate_update_frequency
 	# How much do we move the plot
-	var travel_distance:float = plot.size.x / split
+	var travel_distance:float = 0.0
+	if split > 0.0:
+		travel_distance = plot.size.x / split
 
 	plot_tween = create_tween()
 	plot_tween.set_loops()
@@ -616,14 +626,23 @@ func _recalc_data() -> void:
 
 func _recalc_domain() -> void:
 	if domain_from_data and _data.size() > 0:
-		domain_start = 2147483647
-		domain_end = -2147483648
+		var have_t:bool = false
 		for dict:Dictionary in _data:
-			if dict[&'t'] < domain_start:
-				domain_start = dict[&'t']
-			if dict[&'t'] > domain_end:
-				domain_end = dict[&'t']
+			if not dict.has( &'t' ):
+				continue
+			var sample_t:int = dict[&'t']
+			if not have_t:
+				domain_start = sample_t
+				domain_end = sample_t
+				have_t = true
+				continue
+			if sample_t < domain_start:
+				domain_start = sample_t
+			if sample_t > domain_end:
+				domain_end = sample_t
 	domain_width = domain_end - domain_start
+	if domain_width <= 0:
+		domain_width = 1
 	changes &= ~Flags.DOMAIN
 	changes |= Flags.XAXIS | Flags.PLOT
 
@@ -638,20 +657,32 @@ func _recalc_xaxis() -> void:
 func _recalc_range() -> void:
 	var include_zero:bool = range_include_zero
 	if range_from_data:
-		range_start = 0 if include_zero else 1E+37
-		range_end = 0 if include_zero else 1E-37
+		var have_value:bool = false
+		range_start = 0.0 if include_zero else 0.0
+		range_end = 0.0 if include_zero else 0.0
 		for dict:Dictionary in _data:
 			for key:Variant in dict.keys():
 				if key == &'t':
 					continue
-				if not dict[key] is float:
+				var sample:float = sample_number( dict[key] )
+				if is_nan( sample ):
 					continue
-				if dict[key] < range_start:
-					range_start = dict[key]
-				if dict[key] > range_end:
-					range_end = dict[key]
+				if not have_value:
+					range_start = 0.0 if include_zero else sample
+					range_end = 0.0 if include_zero else sample
+					have_value = true
+				if sample < range_start:
+					range_start = sample
+				if sample > range_end:
+					range_end = sample
+		if not have_value:
+			range_start = 0.0 if include_zero else -1.0
+			range_end = 1.0
 
 	range_width = range_end - range_start
+	if is_zero_approx( range_width ):
+		range_end = range_start + 1.0
+		range_width = 1.0
 	changes &= ~Flags.RANGE
 	changes |= Flags.YAXIS | Flags.PLOT
 
@@ -706,7 +737,7 @@ func _recalc_yaxis() -> void:
 		var above_pos:float = above_start - ( above_start_i % style.ydiv_major_every )
 		above_pos += style.ydiv_major_every
 		for i:int in range( above_count ):
-			var value:int = above_pos + i * style.ydiv_major_every
+			var value:float = above_pos + i * style.ydiv_major_every
 			ydiv_major_values[i] = value
 			ydiv_major_labels[i] = range_to_string( value )
 			var value_f:float = value
@@ -722,7 +753,7 @@ func _recalc_yaxis() -> void:
 		#below_pos -= style.ydiv_major_every
 		for j:int in range( below_count ):
 			var i:int = j + above_count
-			var value:int = below_pos + j * style.ydiv_major_every
+			var value:float = below_pos + j * style.ydiv_major_every
 			ydiv_major_values[i] = value
 			ydiv_major_labels[i] = range_to_string( value )
 			var value_f:float = value

@@ -1,3 +1,4 @@
+@tool
 extends EditorInspectorPlugin
 
 ## Inspector plugin that adds fake-data controls for [TimeSeriesPlot].

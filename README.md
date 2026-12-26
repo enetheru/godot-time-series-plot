@@ -5,7 +5,7 @@ A Godot 4 `Control` that draws named series over time, including in the editor.
 I wanted a live graph I could actually see while laying out a scene. Other chart addons I tried only painted at runtime. This one is a node: drop it in, push dictionaries, watch the lines.
 
 Plugin folder: `addons/enetheru.time-series-plot/`
-Version is in `plugin.cfg` (currently 1.0.0). Developed against Godot **4.7**.
+Version is in `plugin.cfg` (currently 1.0.0). Developed against Godot **4.7**, and kept working on **4.8**.
 
 ---
 
@@ -14,13 +14,13 @@ Version is in `plugin.cfg` (currently 1.0.0). Developed against Godot **4.7**.
 1. Put this addon in your project, typically at `res://addons/enetheru.time-series-plot/`. A git submodule is fine.
 2. Enable **TimeSeriesPlot(Control)** under **Project → Project Settings → Plugins**.
 
-That registers the `TimeSeriesPlot` node type. You can also attach `tsp.gd` yourself; `class_name TimeSeriesPlot` is already declared.
+`class_name TimeSeriesPlot` registers the node. The plugin adds the inspector fake-data controls. You can also attach `tsp.gd` yourself.
 
 ---
 
 ## Quick start
 
-Add a **TimeSeriesPlot** node, then push samples. Each sample is a dictionary of series names to **floats**. If you omit `t`, the node stamps `Time.get_ticks_usec()`.
+Add a **TimeSeriesPlot** node, then push samples. Each sample is a dictionary of series names to **ints or floats**. If you omit `t`, the node stamps `Time.get_ticks_usec()`.
 
 ```gdscript
 @onready var plot: TimeSeriesPlot = $TimeSeriesPlot
@@ -40,7 +40,7 @@ To stamp your own time (microseconds):
 plot.push({"t": Time.get_ticks_usec(), "temp": 21.5})
 ```
 
-Non-float values are ignored when drawing. `t` is the only reserved key.
+Non-numeric values are ignored when drawing. `t` is the only reserved key.
 
 ---
 
@@ -50,7 +50,7 @@ Non-float values are ignored when drawing. `t` is the only reserved key.
   Time, in microseconds. With animation on, this is a sliding window of the last *N* seconds. Turn **Domain From Data** on if you would rather fit the axis to the samples you have.
 
 **Range (Y)**
-  The value axis. **Range From Data** (default) grows to fit incoming floats. **Range Include Zero** keeps 0 in view. You can also set start/end by hand.
+  The value axis. **Range From Data** (default) fits the axis to the numeric samples currently in the buffer. **Range Include Zero** keeps 0 in view. You can also set start/end by hand.
 
 **Data Size**
   How many samples to keep (2–2048, default 128). The oldest sample is dropped when the buffer is full.
@@ -86,7 +86,7 @@ Select the node and look at the inspector. **Preview with fake data** feeds a wa
 
 That is how you see the graph while you tune margins and colours, without running the game.
 
-If a brand-new node looks empty after you turn preview on, toggle **Range From Data** off and on once. That layout refresh is still a bit fussy on first creation.
+Preview uses the same `push` path as runtime samples, so **Range From Data** fits the fake walk on first creation.
 
 ---
 

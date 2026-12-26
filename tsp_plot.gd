@@ -32,11 +32,11 @@ var centre_offset:Vector2 = Vector2( 0, 0 )
 
 var plots:Dictionary
 
-var div_major_values:PackedInt32Array
+var div_major_values:PackedInt64Array
 var div_major_labels:PackedStringArray
 var div_major_lines:PackedVector2Array
 
-var div_minor_values:PackedInt32Array
+var div_minor_values:PackedInt64Array
 var div_minor_labels:PackedStringArray
 var div_minor_lines:PackedVector2Array
 
@@ -124,10 +124,11 @@ func calc_multiplot( data:Array[Dictionary] ) -> void:
 		for key:Variant in tsp.legend.keys():
 			if not data[i].has( key ):
 				continue
-			if not data[i][key] is float:
+			var sample:float = TimeSeriesPlot.sample_number( data[i][key] )
+			if is_nan( sample ):
 				continue
 
-			var yn:float = data[i][key] / tsp.range_width
+			var yn:float = sample / tsp.range_width
 
 			plots[key][i].x = xn * size.x + centre_offset.x * size.x
 			plots[key][i].y = -yn * size.y + centre_offset.y * size.y
@@ -145,6 +146,8 @@ func calc_major_div() -> void:
 	if style.xaxis_major_every < 1:
 		return #nothing to do
 
+	if tsp.domain_width <= 0:
+		return
 	var ndivisions:int = tsp.domain_width / style.xaxis_major_every
 	if ndivisions > 100:
 		return # skip doing dumb things.
