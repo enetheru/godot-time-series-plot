@@ -361,7 +361,25 @@ func push( dict:Dictionary ) -> void:
 		if not legend.has( key ):
 			legend[key] = PLOT_COLOURS[legend.size() % PLOT_COLOURS.size()]
 	if range_from_data:
-		_note_range_sample( dict )
+		# A new sample can expand the plotted Y range.
+		if _range_scan_needed:
+			changes |= Flags.RANGE
+		else:
+			var expanded:bool = false
+			for key:Variant in dict.keys():
+				if key == &'t':
+					continue
+				var sample:float = sample_number( dict[key] )
+				if is_nan( sample ):
+					continue
+				if sample < range_start:
+					range_start = sample
+					expanded = true
+				if sample > range_end:
+					range_end = sample
+					expanded = true
+			if expanded:
+				changes |= Flags.RANGE
 	if domain_from_data:
 		changes |= Flags.DOMAIN
 	_schedule_plot_refresh()
@@ -372,9 +390,21 @@ func pop_front() -> void:
 	if _data.is_empty():
 		return
 	var removed:Dictionary = _data.pop_front()
-	if range_from_data and _sample_holds_range_edge( removed ):
-		_range_scan_needed = true
-		changes |= Flags.RANGE
+	if range_from_data:
+		# Dropping a sample that sat on the range edge needs a full rescan.
+		var holds_edge:bool = false
+		for key:Variant in removed.keys():
+			if key == &'t':
+				continue
+			var sample:float = sample_number( removed[key] )
+			if is_nan( sample ):
+				continue
+			if is_equal_approx( sample, range_start ) or is_equal_approx( sample, range_end ):
+				holds_edge = true
+				break
+		if holds_edge:
+			_range_scan_needed = true
+			changes |= Flags.RANGE
 	if domain_from_data:
 		changes |= Flags.DOMAIN
 	_schedule_plot_refresh()
@@ -421,39 +451,6 @@ func _schedule_plot_refresh() -> void:
 	set_process( true )
 	if _plot_refresh_due():
 		queue_redraw()
-
-
-func _note_range_sample( dict:Dictionary ) -> void:
-	if _range_scan_needed:
-		changes |= Flags.RANGE
-		return
-	var expanded:bool = false
-	for key:Variant in dict.keys():
-		if key == &'t':
-			continue
-		var sample:float = sample_number( dict[key] )
-		if is_nan( sample ):
-			continue
-		if sample < range_start:
-			range_start = sample
-			expanded = true
-		if sample > range_end:
-			range_end = sample
-			expanded = true
-	if expanded:
-		changes |= Flags.RANGE
-
-
-func _sample_holds_range_edge( dict:Dictionary ) -> bool:
-	for key:Variant in dict.keys():
-		if key == &'t':
-			continue
-		var sample:float = sample_number( dict[key] )
-		if is_nan( sample ):
-			continue
-		if is_equal_approx( sample, range_start ) or is_equal_approx( sample, range_end ):
-			return true
-	return false
 
 
 ## Format a domain value as elapsed time from application start.
@@ -728,7 +725,13 @@ func _recalculate() -> void:
 		_recalc_range()
 	if changes & Flags.YAXIS:
 		_recalc_yaxis()
-		if _range_gutter_too_small():
+		# A label that no longer fits the left gutter needs a layout pass.
+		var gutter_too_small:bool = false
+		if is_instance_valid( style ):
+			var tick_w:float = style.div_major_tick_length + 6.0
+			var needed:int = int( ceilf( tick_w + _widest_range_label() + float( style.margin_left ) ) )
+			gutter_too_small = _ml + 1 < needed
+		if gutter_too_small:
 			_recalc_layout()
 			_recalc_yaxis()
 	if changes & Flags.XAXIS:
@@ -830,7 +833,26 @@ func _recalc_yaxis() -> void:
 	ydiv_major_values.clear()
 	ydiv_major_lines.clear()
 
-	var tick_step:int = _readable_y_step()
+	# Tick spacing stays readable for the current plot height and range.
+	var span:float = maxf( range_width, 1.0 )
+	var label_h:float = float( style.div_major_label_size ) + 6.0
+	var max_ticks:int = 4
+	if plot_height > 0:
+		max_ticks = clampi( int( float( plot_height ) / label_h ) - 1, 2, 5 )
+	var raw:float = span / float( max_ticks )
+	var tick_step:int = 1
+	if raw > 1.0:
+		var exponent:float = floor( log( raw ) / log( 10.0 ) )
+		var magnitude:float = pow( 10.0, exponent )
+		var residual:float = raw / magnitude
+		var nice:float = 10.0
+		if residual <= 1.0:
+			nice = 1.0
+		elif residual <= 2.0:
+			nice = 2.0
+		elif residual <= 5.0:
+			nice = 5.0
+		tick_step = maxi( 1, int( round( nice * magnitude ) ) )
 	if tick_step <= 0:
 		return
 
@@ -899,40 +921,6 @@ func _measure_label( text:String, font_size:int ) -> Vector2:
 	if not is_instance_valid( font ) or text.is_empty():
 		return Vector2.ZERO
 	return font.get_string_size( text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size )
-
-
-func _readable_y_step() -> int:
-	var span:float = maxf( range_width, 1.0 )
-	var label_h:float = float( style.div_major_label_size ) + 6.0
-	var max_ticks:int = 4
-	if plot_height > 0:
-		max_ticks = clampi( int( float( plot_height ) / label_h ) - 1, 2, 5 )
-	var raw:float = span / float( max_ticks )
-	return _nice_int_step( raw )
-
-
-func _nice_int_step( raw:float ) -> int:
-	if raw <= 1.0:
-		return 1
-	var exponent:float = floor( log( raw ) / log( 10.0 ) )
-	var magnitude:float = pow( 10.0, exponent )
-	var residual:float = raw / magnitude
-	var nice:float = 10.0
-	if residual <= 1.0:
-		nice = 1.0
-	elif residual <= 2.0:
-		nice = 2.0
-	elif residual <= 5.0:
-		nice = 5.0
-	return maxi( 1, int( round( nice * magnitude ) ) )
-
-
-func _range_gutter_too_small() -> bool:
-	if not is_instance_valid( style ):
-		return false
-	var tick_w:float = style.div_major_tick_length + 6.0
-	var needed:int = int( ceilf( tick_w + _widest_range_label() + float( style.margin_left ) ) )
-	return _ml + 1 < needed
 
 
 func _widest_range_label() -> float:

@@ -79,7 +79,32 @@ func _draw() -> void:
 		draw_multiline( div_major_lines, style.div_major_line_color, style.div_major_line_width )
 
 	if style.xaxis_ticks_enabled:
-		_draw_xaxis()
+		# X ticks sit under the plot when the bottom gutter is tall enough.
+		if tsp._mb >= style.div_major_tick_length + style.div_major_label_size:
+			var last_right:float = -INF
+			for i:int in range( 0, div_major_values.size() ):
+				var label_text:String = div_major_labels[i]
+				var label_width:float = default_font.get_string_size(
+					label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, style.div_major_label_size
+				).x
+				var tick_x:float = div_major_lines[i * 2 + 1].x + tsp.scroll_offset_x()
+				var label_left:float = tick_x - label_width * 0.5
+				var label_right:float = label_left + label_width
+				if label_left < 1.0 or label_right > size.x - 1.0:
+					continue
+				if label_left < last_right + 6.0:
+					continue
+				_draw_tick(
+					div_major_lines[i * 2 + 1],
+					"BELOW",
+					style.div_major_tick_length,
+					style.div_major_tick_width,
+					style.div_major_tick_color,
+					label_text,
+					style.div_major_label_color,
+					style.div_major_label_size
+				)
+				last_right = label_right
 
 	for key:Variant in tsp.legend.keys():
 		if plots.has( key ) and plots[key].size() > 1:
@@ -224,37 +249,6 @@ func calc_major_div() -> void:
 #       ██ ██  ██ ██    ██    ██      ██   ██ ██  ██ ██ ██   ██ ██             #
 #       ██ ██   ████    ██    ███████ ██   ██ ██   ████ ██   ██ ███████        #
 func                        ________INTERNAL_________              ()->void:pass
-
-func _draw_xaxis() -> void:
-	var style:TspTheme = tsp.style
-
-	if tsp._mb < style.div_major_tick_length + style.div_major_label_size:
-		return
-	var last_right:float = -INF
-	for i:int in range( 0, div_major_values.size() ):
-		var label_text:String = div_major_labels[i]
-		var label_width:float = default_font.get_string_size(
-			label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, style.div_major_label_size
-		).x
-		var tick_x:float = div_major_lines[i * 2 + 1].x + tsp.scroll_offset_x()
-		var label_left:float = tick_x - label_width * 0.5
-		var label_right:float = label_left + label_width
-		if label_left < 1.0 or label_right > size.x - 1.0:
-			continue
-		if label_left < last_right + 6.0:
-			continue
-		_draw_tick(
-			div_major_lines[i * 2 + 1],
-			"BELOW",
-			style.div_major_tick_length,
-			style.div_major_tick_width,
-			style.div_major_tick_color,
-			label_text,
-			style.div_major_label_color,
-			style.div_major_label_size
-		)
-		last_right = label_right
-
 
 func _draw_tick(
 	tick_position:Vector2,
