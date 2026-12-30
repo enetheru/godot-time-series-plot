@@ -633,6 +633,10 @@ func _animate_update() -> void:
 		plot_tween = null
 	if is_instance_valid( plot ):
 		plot.position = Vector2( 0, _mt )
+	# Property setters run before _ready creates the Plot child.
+	# _ready starts animation once that child exists.
+	if not is_node_ready() or not is_instance_valid( plot ):
+		return
 	if animate_enabled and not Engine.is_editor_hint():
 		_animate_start()
 
